@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MathQuest · Feria escolar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#70cffa,#fff2b7);color:#162743;font:16px/1.45 system-ui,sans-serif}body,html{height:100%;overflow:hidden}button,input,textarea,select{font:inherit;border:0;padding:11px 15px;border-radius:15px;background:#edf2fa;color:inherit;max-width:100%}button{font-weight:750;cursor:pointer;transition:transform .15s}button:hover{transform:translateY(-2px);background:#d3ecff}button:disabled{opacity:.55;cursor:default}button.active,.primary{background:#183465;color:white}.primary:hover,button.active:hover{background:#295098}button.gold{background:#ffcf48;color:#172a51;box-shadow:0 4px #db9025}h1,h2,h3,p{margin:0 0 12px}h2{line-height:1.15;font-size:27px}small,.muted{color:#50617e;font-size:14px}a-scene{position:absolute!important;inset:0}header,footer,#tip{position:fixed;z-index:2;display:flex;align-items:center;gap:9px}header{top:16px;left:3%;right:3%}.brand{letter-spacing:-1px;font-size:24px;font-weight:1000;color:#162c55;line-height:1}.brand b{color:#fff;text-shadow:0 2px #468ac4}.brand small{display:block;font-size:10px;letter-spacing:2px;margin-top:7px;color:#183465}header button,footer{background:#fff;box-shadow:0 5px 20px #15356620}footer{bottom:22px;left:50%;transform:translateX(-50%);width:min(94%,710px);border-radius:24px;padding:16px 20px;justify-content:space-between}footer strong{font-size:20px;display:block}#tip{bottom:125px;background:#122849d9;color:white;padding:6px 14px;left:50%;transform:translateX(-50%);border-radius:20px;font-size:13px;white-space:nowrap}dialog{color:inherit;border:0;border-radius:26px;padding:25px;width:min(94%,580px);max-height:90dvh;box-shadow:0 25px 90px #0a244955}dialog::backdrop{background:#13284788;backdrop-filter:blur(4px)}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.stack{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.right{margin-left:auto}.box{padding:15px;background:#edf7ff;border-radius:16px;overflow-wrap:anywhere}.warn{background:#fff1ca}.ok{background:#d6f8e6}label{display:block;font-weight:650}input,textarea,select{width:100%;margin-top:4px;font-weight:400}textarea{min-height:86px}#close{float:right;padding:6px 13px;margin-left:6px}.tag{font-size:12px;letter-spacing:1.5px;color:#3265ae;font-weight:850;margin:5px 0 12px}.avatar{font-size:30px}table{width:100%;font-size:14px;text-align:left}td,th{padding:4px}summary{cursor:pointer;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:#008764}#map{display:flex;gap:5px}#map button{padding:6px;width:34px;border-radius:50%}
+@media(max-width:700px){header{flex-wrap:wrap;top:10px;gap:5px}header button{padding:9px;font-size:13px}.brand{font-size:19px}.brand small{letter-spacing:1px}footer{flex-wrap:wrap;padding:12px 14px;bottom:12px}footer strong{font-size:16px}#tip{bottom:148px;font-size:11px}#map{order:3;width:100%;justify-content:center}dialog{padding:18px}footer button{font-size:14px}#status{max-width:60%}}
+@media(max-height:500px){#tip{display:none}footer{padding:7px 12px;bottom:6px}header{top:6px}}
+</style>
+<script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+</head>
+<body>
+<a-scene embedded vr-mode-ui="enabled:false" xr-mode-ui="enabled:false" renderer="antialias:true;colorManagement:true" background="color:#83d5ff">
+<a-sky color="#83d5ff"></a-sky>
+<a-entity light="type:hemisphere;color:#fff;groundColor:#ffeacb;intensity:1.9"></a-entity>
+<a-entity light="type:directional;intensity:1.65" position="-5 10 6"></a-entity>
+<a-entity id="world"></a-entity>
+<a-camera id="cam" position="0 2.2 6" look-controls="enabled:false" wasd-controls="enabled:false" fov="57"></a-camera>
+</a-scene>
+<header><div class="brand">Math<b>Quest</b><small>FERIA ESCOLAR</small></div><button class="right" id="profile" onclick="profiles()">Avatar</button><button onclick="home()">⌂ Inicio</button><button onclick="teacher()">Docente</button></header>
+<div id="tip">Arrastra para mirar · Toca un puesto o usa el mapa</div>
+<footer><div id="status"></div><div id="map"></div><button class="gold" id="go" onclick="next()"></button></footer>
+<dialog id="panel"><button id="close" onclick="panel.close()" aria-label="Cerrar">×</button><div id="content"></div></dialog>
+<script>
+const $=id=>document.getElementById(id),panel=$('panel'),scene=document.querySelector('a-scene');
+const names=['Caja','Bebidas','Receta','Ofertas','Gran final'], badges=['Cajero','Medidor','Chef','Estratega','Portavoz'];
+let yaw=0,targets=[],camera,ray,pointer;
+function home(){
+ const player=db.players[db.current];
+ yaw=player||innerWidth<750?(2-Math.min(player?.level||0,4))*.405:0;
+ if(camera)camera.rotation.y=yaw
+}
+function build(){
+ const T=AFRAME.THREE,root=$('world').object3D;
+ camera=$('cam').object3D;ray=new T.Raycaster();
+ const cube=new T.BoxGeometry(),ball=new T.DodecahedronGeometry(.5),cyl=new T.CylinderGeometry(.5,.5,1,12),mats={};
+ function shape(g,color,x,y,z,w,h,d,geo=cube){
+  const o=new T.Mesh(geo,mats[color]??=new T.MeshStandardMaterial({color,flatShading:true}));
+  o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);return o
+ }
+ const group=(x,y,z)=>{let g=new T.Group();g.position.set(x,y,z);root.add(g);return g};
+ const cream='#fff4cf',wood='#9b4b2c',ink='#183465',yellow='#ffd238';
+ function sign(g,s,x,y,z,w,h){
+  let c=document.createElement('canvas');c.width=512;c.height=128;
+  let ctx=c.getContext('2d');ctx.fillStyle=ink;ctx.beginPath();ctx.roundRect(0,0,512,128,32);ctx.fill();ctx.font='900 76px sans-serif';ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText(s,256,90,470);
+  let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
+  let o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:true}));o.position.set(x,y,z);g.add(o)
+ }
+ shape(root,'#84cf68',0,-.12,0,100,.2,100);
+ shape(root,'#ffdc99',0,0,5,22,.04,22,cyl);
+ for(let j=0;j<36;j++){
+  let a=j*2.4,x=Math.sin(a),z=Math.cos(a),r=14+j%4;
+  shape(root,wood,x*r,1,5+z*r,.45,2,.45,cyl);
+  shape(root,['#36aa70','#8ecf41','#50bf65'][j%3],x*r,2.6+j%3*.4,5+z*r,3,4,3,ball);
+  shape(root,'#69b9b1',x*27,-1,5+z*27,13,12+j%5,12,ball);
+  if(j%3===0)for(let k=-1;k<2;k++)shape(root,'#ffffff',x*20+k*1.7,7+j%5,5+z*20,4,k?1.4:2.7,3,ball)
+ }
+ for(let i=0;i<5;i++){
+  let a=(i-2)*.405,g=group(10*Math.sin(a),0,6-10*Math.cos(a));g.rotation.y=-a;
+  let color=['#f45454','#06ad99','#f99b1d','#8a61dc','#ee498a'][i];
+  let put=(...args)=>shape(g,...args);
+  put('#eab975',0,.03,.3,3.85,.06,2.8);
+  put(color,0,.62,.48,3.25,1.1,.95);put(wood,0,1.21,.48,3.5,.13,1.13);
+  put(cream,0,.28,.97,3.24,.12,.04);
+  for(let x of [-1.48,1.48])put(wood,x,1.6,0,.14,3,.14);
+  for(let j=-4;j<=4;j++){
+   let col=j%2?cream:color;
+   put(col,j*.4,3,0,.405,.14,2.2).rotation.x=.24;
+   put(col,j*.4,2.63,1.05,.405,.35,.12);
+   put(col,j*.4,2.47,1.05,.4,.32,.13,ball)
+  }
+  sign(g,(i+1)+'  '+names[i],0,3.52,.15,2.85,.71);
+  for(let k=-1;k<=1;k+=2){
+   put(cream,k*.98,1.53,.48,.48,.5,.45,cyl);
+   put(color,k*.98,1.86,.48,.55,.43,.5,ball);
+   put('#409549',k*.98,2.1,.48,.26,.13,.15,ball)
+  }
+  if(i===0){put(ink,0,1.56,.48,.96,.53,.54);put('#88f4bb',0,1.63,.77,.69,.23,.04)}
+  if(i===1)for(let k=-1;k<=1;k++){put('#ffd842',k*.36,1.52,.5,.31,.49,.31,cyl);put('#ff4949',k*.36,1.91,.5,.04,.38,.04,cyl).rotation.z=.2}
+  if(i===2){put('#bd6632',0,1.54,.5,1,.55,.9,cyl);put(cream,0,1.84,.5,1.06,.16,.94,cyl);put('#f13c47',0,2,.5,.28,.28,.28,ball)}
+  if(i===3)sign(g,'−20 %',0,1.65,.62,1.26,.49);
+  if(i===4){put(yellow,0,1.67,.5,.18,.7,.18,cyl);put(yellow,0,1.98,.5,.85,.71,.85,ball);put(ink,0,1.35,.5,.72,.14,.5)}
+  for(let j=0;j<4;j++)put(cream,0,.06,2+j*1.42,1.12-j*.16,.04,.75,cyl);
+  let hitArea=new T.Mesh(cube,new T.MeshBasicMaterial({visible:false}));
+  hitArea.position.set(0,1.85,.45);hitArea.scale.set(3.6,3.7,1.5);g.add(hitArea);
+  g.traverse(o=>{if(o.isMesh){o.userData.level=i;targets.push(o)}})
+ }
+ for(let j=-15;j<=15;j++){
+  let x=j*.5,y=4.08+x*x*.023;
+  shape(root,[yellow,'#ff5668','#19b698',cream][(j+16)%4],x,y,0,.43,.54,.06,new T.ConeGeometry(.5,1,3)).rotation.z=Math.PI;
+  shape(root,wood,x,y+.27,0,.54,.025,.04).rotation.z=x*.046
+ }
+ const canvas=scene.canvas;
+ canvas.onpointerdown=e=>{pointer=[e.clientX,e.clientY,yaw];canvas.setPointerCapture(e.pointerId)};
+ canvas.onpointermove=e=>{if(pointer)camera.rotation.y=yaw=pointer[2]+(e.clientX-pointer[0])*.004};
+ canvas.onpointercancel=()=>pointer=null;
+ canvas.onpointerup=e=>{
+  if(!pointer)return;let tap=Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1])<9;pointer=null;if(!tap)return;
+  ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},scene.camera);
+  let hit=ray.intersectObjects(targets,false)[0];if(hit)visit(hit.object.userData.level)
+ };
+}
+function startScene(){build();home()}
+if(window.AFRAME){if(scene.hasLoaded)setTimeout(startScene,0);else scene.addEventListener('loaded',()=>setTimeout(startScene,0))}
+else $('tip').textContent='Vista sin 3D · Usa los números para jugar';
+const avatars=['🦊','🐼','🐯','🐸','🐨','🐵'],key='mq-feria-v1';
+let db={players:[],current:0},p,avatar=0;
+try{db=JSON.parse(localStorage.getItem(key))||db}catch{}
+p=db.players[db.current];
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const btn=(text,action,cl='')=>`<button class="${cl}" onclick="${action}">${text}</button>`;
+function show(tag,title,body){
+ $('content').innerHTML=`<div class="tag">${tag}</div><h2>${title}</h2><div class="stack">${body}</div>`;
+ if(!panel.open)panel.showModal();panel.scrollTop=0
+}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(db))}catch{$('tip').textContent='Almacenamiento lleno o bloqueado · Exporta tu avance'}
+ render()
+}
+function render(){
+ const n=p?.level||0;
+ $('profile').textContent=p?avatars[p.avatar]+' '+p.alias:'Elegir avatar';
+ $('status').innerHTML=p?`<small>★ ${n*100} puntos · ${n}/5 insignias</small><strong>${p.pre.length<4?'Diagnóstico':names[n]|| (p.post.length<4?'Evaluación final':'Feria completada')}</strong>`:'<small>1.º de secundaria · 5 misiones</small><strong>La aventura matemática</strong>';
+ $('go').textContent=!p?'Jugar ›':p.post.length===4?'Ver logros':'Continuar ›';
+ $('map').innerHTML=names.map((s,i)=>btn(i<n?'🏅':i+1,'visit('+i+')',i===n?'active':'')).join('');
+ [...$('map').children].forEach((b,i)=>b.title=names[i]+(i<n?' · '+badges[i]:''))
+}
+function profiles(){
+ show('MI EQUIPO','Elige tu avatar',db.players.map((q,i)=>btn(avatars[q.avatar]+' '+esc(q.alias)+' · '+esc(q.team)+' · '+q.level+'/5','selectPlayer('+i+')')).join('')+
+ `<form class="stack" onsubmit="newPlayer(event)"><div class="row" id="avatars"></div><label>Nuevo alias<input required maxlength="12" id="alias" placeholder="Ej. Sol7"></label><label>Equipo<input id="team" required maxlength="24" placeholder="Ej. Los Cóndores"></label><small>Usa un apodo. El avance queda en este navegador. El panel docente es local y abierto.</small><button class="primary">Empezar diagnóstico</button></form>`);pick(0)
+}
+function pick(i){avatar=i;$('avatars').innerHTML=avatars.map((v,j)=>`<button type="button" class="avatar ${j===i?'active':''}" onclick="pick(${j})">${v}</button>`).join('')}
+function newPlayer(e){
+ e.preventDefault();let alias=$('alias').value.trim(),team=$('team').value.trim();
+ if(!alias||!team||db.players.some(q=>q.alias===alias&&q.team===team))return alert('Usa un alias nuevo en tu equipo y completa ambos campos.');
+ db.players.push({id:Date.now()+'-'+Math.random(),alias,team,avatar,pre:[],post:[],level:0,step:0,log:[],solutions:[],route:0});
+ selectPlayer(db.players.length-1);next()
+}
+function selectPlayer(i){p=db.players[db.current=i];save();panel.close();home()}
+const exams={
+ pre:['La caja tiene S/ 64. Pagas S/ 19. ¿Qué saldo queda?','Usas 3/4 de un litro. ¿Cuántos litros son en decimal?','Con 2 limones preparas 4 vasos. ¿Cuántos limones necesitas para 14 vasos?','Un cartel cuesta S/ 60. Si descuentan el 15 %, ¿cuánto pagas?'],
+ post:['La caja tiene S/ 73. Pagas S/ 28. ¿Qué saldo queda?','Usas 3/5 de un litro. ¿Cuántos litros son en decimal?','Con 3 naranjas preparas 6 vasos. ¿Cuántas necesitas para 16 vasos?','Una mesa cuesta S/ 80. Si descuentan el 15 %, ¿cuánto pagas?']
+};
+const labels=['Operación','Cálculo','Explicación'];
+function exam(k){
+ let i=p[k].length;
+ show((k==='pre'?'SEMANA 1 · DIAGNÓSTICO':'SEMANA 7 · EVALUACIÓN FINAL')+' · '+(i+1)+'/4',names[i],
+ `<div class="box">${exams[k][i]}</div><form class="stack" onsubmit="recordExam(event,'${k}')">${['¿Qué operación eliges?','Cálculo y resultado con unidad','¿Por qué funciona?'].map((s,j)=>`<label>${s}<input required pattern=".*\\S.*" maxlength="300" id="a${j}"></label>`).join('')}<button class="primary">Enviar respuesta</button></form><small>Tu docente calificará cada criterio de 0 a 2. Máximo de 24 puntos.</small>`)
+}
+function recordExam(e,k){e.preventDefault();p[k].push({answers:labels.map((_,i)=>$('a'+i).value),scores:[null,null,null]});save();if(p[k].length===4){panel.close();home();if(k==='post')results()}else next()}
+function next(){if(!p)return profiles();if(p.pre.length<4)return exam('pre');if(p.level<5)return visit(p.level);if(p.post.length<4)return exam('post');results()}
+function visit(i){
+ if(!p)return profiles();
+ if(camera)camera.rotation.y=yaw=-(i-2)*.405;
+ if(i<p.level)return show('🏅 '+badges[i],names[i],p.solutions.filter(s=>s.i===i).map(s=>'<div class="box">'+esc(s.text)+'</div>').join('')+btn('Continuar','next()','primary'));
+ if(p.pre.length<4||i>p.level)return show('MAPA · '+names[i],'Antes de entrar',`Completa primero ${p.pre.length<4?'el diagnóstico':names[p.level]}.`+btn('Continuar','next()','primary'));
+ challenge()
+}
+// Pregunta, alternativas, índice correcto, pista, refuerzo y explicación.
+const missions=[
+ [
+ ['Tienes S/ 50 y gastas S/ 12 en ingredientes. ¿Qué saldo queda?',['S/ 62','S/ 38','S/ 42'],1,'Una compra es una salida de dinero.','Caja inicial S/ 50 → salida de S/ 12 ↓. Retrocede 12 desde 50.','50 − 12 = 38. El gasto reduce la caja.'],
+ ['¿Por qué registras −12?',['Porque el saldo es negativo','Porque es una venta','Porque el dinero sale de la caja'],2,'Piensa en quién recibe el dinero.','El vendedor recibe tu pago. Tu equipo entrega dinero.','El signo depende del sentido del movimiento.'],
+ ['Reto extra · Entran S/ 17 por ventas y devuelves S/ 5. Partías de S/ 38. ¿Saldo?',['S/ 50','S/ 60','S/ 26'],0,'Identifica una entrada y una salida.','Suma la venta al saldo y luego resta la devolución.','38 + 17 − 5 = 50 soles.']
+ ],
+ [],
+ [
+ ['Una jarra para 8 vasos lleva 6 limones. ¿Cuántos necesitas para 24 vasos?',['12','18','22'],1,'¿Cuántas veces cabe 8 en 24?','Dos jarras dan 16 vasos. Falta una jarra de 8.','24 ÷ 8 = 3 jarras. 3 × 6 = 18 limones.'],
+ ['Reto extra · Con la misma receta, ¿cuántos limones necesitas para 36 vasos?',['24','30','27'],2,'Calcula primero la cantidad por vaso.','Para 4 vasos necesitas 3 limones. Forma grupos de 4.','36 × 6/8 = 27 limones.']
+ ],
+ [
+ ['Un paquete de S/ 40 tiene 25 % de descuento. ¿Cuánto pagas?',['S/ 30','S/ 10','S/ 35'],0,'25 % es un cuarto del precio.','Distingue el ahorro del precio que pagas.','Ahorras S/ 10 y pagas S/ 30.'],
+ ['Reto extra · Si compras dos paquetes con esa oferta, ¿cuánto ahorras en total?',['S/ 60','S/ 20','S/ 10'],1,'Compara el total habitual con el rebajado.','Calcula el ahorro por cada uno de los dos paquetes.','80 − 60 = 20 soles de ahorro.']
+ ],
+ [
+ ['Truco de feria · Rebaja 20 % a S/ 100 y después aplica 20 % de recargo. Anticipa el precio final.',['S/ 100','S/ 104','S/ 96'],2,'El recargo se aplica al precio ya rebajado.','Tras el descuento quedan S/ 80. Calcula la quinta parte de 80.','100 − 20 = 80. Luego 80 + 16 = 96. Las bases son distintas.']
+ ]
+];
+const routes=[
+ ['24 vasos de ¼ L. ¿Cuántos litros necesitas?',['4 L','6 L','12 L'],1,'Agrupa los vasos de cuatro en cuatro.','Cuatro cuartos hacen un litro. Divide 24 entre 4.','24 × ¼ = 6 litros.'],
+ ['Cada vaso tiene 250 mL. ¿Cuánto suman 24 vasos en litros?',['0,6 L','60 L','6 L'],2,'1000 mL equivalen a 1 L.','250 mL son 0,25 L. Multiplica por 24.','24 × 0,25 = 6 litros.']
+];
+function log(text){p.log.push({level:p.level+1,step:p.step+1,text});save()}
+function challenge(){
+ let i=p.level,j=p.step,tag='MISIÓN '+(i+1)+' · '+p.team;
+ if(i===1&&!j&&!p.chosen)return show(esc(tag),'24 vasos de 250 mL','Elige por dónde empezar. Después compararás ambas estrategias.'+btn('Fracciones','route(0)')+btn('Decimales','route(1)'));
+ let q=i===1?routes[(p.route+j)%2]:missions[i][j];
+ if((i===1&&j>=2)||!q)return explain();
+ show(esc(tag),names[i],`<div class="box">${q[0]}</div>`+q[1].map((v,k)=>btn(v,'answer('+k+')')).join('')+btn('💡 Pista','hint()')+'<div id="feedback" aria-live="polite"></div>')
+}
+function route(n){p.route=n;p.chosen=true;log('Ruta '+(n?'decimal':'fraccionaria'));challenge()}
+function question(){return p.level===1?routes[(p.route+p.step)%2]:missions[p.level][p.step]}
+function hint(){let t=question()[3];log('Pista · '+t);$('feedback').innerHTML='<div class="box warn">'+t+'</div>'}
+function answer(k){
+ let q=question(),ok=k===q[2];log((ok?'Acierto':'Intento incorrecto')+' · '+q[0]+' → '+q[1][k]);
+ if(!ok){$('feedback').innerHTML='<div class="box warn">'+(p.level===0&&p.step===0?avatars[p.avatar]+' Vuelve a la caja. ':'')+q[4]+' Inténtalo otra vez.</div>';return}
+ p.solutions.push({i:p.level,text:q[5]});p.step++;save();
+ show('¡BIEN HECHO!',names[p.level],'<div class="box ok">'+q[5]+'</div>'+btn('Seguir','challenge()','primary'))
+}
+const prompts=['Explica con tus palabras qué sumaste y qué restaste.','Compara ¼ y 0,25. ¿Por qué las dos rutas dan 6 L?','¿Qué debes mantener constante al cambiar las porciones?','Explica cómo distingues el descuento del precio final.','Reproduce el truco ante otro equipo. Explica por qué el precio termina en S/ 96.'];
+function explain(){
+ let i=p.level;
+ show('DEFENSA · '+(i+1)+'/5',i===4?'Presupuesto del equipo':'Justifica tu decisión',
+ `<form class="stack" onsubmit="finish(event)">${i===4?`<div class="box">Acuerden un presupuesto para 24 visitantes. Cada uno compra un vaso. Cuentan con S/ 50 iniciales. El descuento se aplica a los insumos.</div>
+ ${['Costo de insumos para 24 vasos (S/)','Descuento (%)','Precio de venta por vaso (S/)'].map((s,j)=>`<label>${s}<input type="number" id="b${j}" min="${j===1?0:.01}" max="${j===1?100:10000}" step=".01" required value="${[40,20,3][j]}" oninput="budget()"></label>`).join('')}<div class="box" id="budget"></div><label>¿Qué cambiarías para 36 visitantes y por qué?<textarea id="change" required maxlength="500"></textarea></label><label>Pregunta del equipo rival y tu respuesta<textarea required maxlength="500" id="rival"></textarea></label>`:''}
+ <label>${prompts[i]}<textarea id="why" maxlength="600" required></textarea></label><small>El docente revisará tu explicación. La insignia registra la entrega.</small><button class="gold">Marcar insignia · ${badges[i]}</button></form>`);
+ if(i===4)budget()
+}
+function budget(){
+ let [c,d,v]=[0,1,2].map(j=>Number($('b'+j).value));
+ return $('budget').innerText=[24,36].map(n=>{
+ let gross=c*n/24,cost=Math.round(gross*(100-d))/100;
+ return n+' vasos · '+n/4+' L · '+n*.75+' limones · Insumos S/ '+gross.toFixed(2)+' con '+d+' % de descuento → S/ '+cost.toFixed(2)+' · Ventas S/ '+(n*v).toFixed(2)+' · Saldo S/ '+(50-cost+n*v).toFixed(2)+(cost>50?' · Falta capital inicial':'')
+ }).join('\n\n')
+}
+function finish(e){
+ e.preventDefault();let i=p.level,parts=[...e.target.querySelectorAll('textarea')].map(a=>a.value.trim());
+ if(parts.some(t=>t.length<5))return alert('Completa cada explicación.');
+ if(i===4)parts.unshift(budget());
+ p.solutions.push({i,text:parts.join(' • ')});log('Defensa · '+parts.join(' • '));p.level++;p.step=0;save();home();
+ show('+100 PUNTOS','🏅 '+badges[i],'<progress max="5" value="'+p.level+'"></progress>'+p.level+' de 5 insignias'+btn('Volver a la feria','panel.close();home()','primary')+btn(i===4?'Evaluación final':'Siguiente puesto','next()'))
+}
+function score(q,k,c){
+ let a=q[k].flatMap(r=>c===undefined?r.scores:[r.scores[c]]);
+ return q[k].length===4&&!a.includes(null)?a.reduce((x,y)=>x+y,0):'—'
+}
+function report(q){
+ return '<table><tr><th>Criterio</th><th>Inicial</th><th>Final</th><th>Cambio</th></tr>'+[0,1,2,undefined].map(c=>{
+ let a=score(q,'pre',c),b=score(q,'post',c);
+ return '<tr><td>'+(labels[c]||'Total /24')+'</td><td>'+a+'</td><td>'+b+'</td><td>'+(Number.isFinite(b-a)?b-a:'—')+'</td></tr>'
+ }).join('')+'</table><small>— Pendiente de completar o calificar.</small>'
+}
+function results(){show('MI MAPA',esc(p.alias),badges.map((s,i)=>btn('🏅 '+s,'visit('+i+')')).join('')+report(p)+btn('Descargar mi registro','download([p])'))}
+function teacher(){
+ let all=db.players,n=all.length,passed=all.filter(q=>score(q,'post')>=18).length,graded=all.filter(q=>score(q,'post')!=='—').length;
+ show('PANEL DOCENTE · LOCAL','Progreso de la clase',
+ `<div class="box">Meta · 80 % con 18/24 o más<br>Logrado por ${passed} de ${n} estudiantes ${n?'('+Math.round(1000*passed/n)/10+' %)':''}.<br>${n-graded} pendientes de evaluación final. ${n&&graded===n?(passed/n>=.8?'Meta alcanzada.':'Meta pendiente.'):''}</div><small>Sem. 1 · Diagnóstico. Sem. 2 a 6 · Una misión semanal. Sem. 7 · Evaluación final. Toca un alias para calificar.</small>`+
+ all.map((q,i)=>btn(esc(q.team)+' · '+esc(q.alias)+' · '+q.level+'/5 · '+score(q,'pre')+' → '+score(q,'post'),'review('+i+')')).join('')+
+ btn('Exportar registros JSON','download(db.players)')+
+ '<label>Reunir registros de otros dispositivos<input type="file" accept=".json" multiple onchange="mergeFiles(this.files)"></label><small>Importa solo archivos de confianza. Cada registro se identifica por partida. Conserva el JSON en privado.</small>')
+}
+function review(i){
+ let q=db.players[i];
+ show('RÚBRICA · '+esc(q.team),esc(q.alias),btn('‹ Clase','teacher()')+ '<div id="report">'+report(q)+'</div><div class="box">0 · Ausente o incorrecto. 1 · Parcial, con un error o sin justificar del todo. 2 · Operación pertinente, cálculo correcto o explicación completa, según el criterio.</div>'+
+ ['pre','post'].map((k,t)=>'<h3>'+(t?'Final':'Inicial')+'</h3>'+q[k].map((r,j)=>`<details><summary>${j+1}. ${exams[k][j]}</summary><small>Referencia · ${[['45 soles','0,75 L','7 limones','51 soles'],['45 soles','0,6 L','8 naranjas','68 soles']][t][j]}</small>`+
+ labels.map((s,c)=>`<label>${s} · ${esc(r.answers[c])}<select onchange="grade(${i},'${k}',${j},${c},this.value)">${[null,0,1,2].map(v=>`<option value="${v??''}" ${v===r.scores[c]?'selected':''}>${v??'Sin calificar'}</option>`).join('')}</select></label>`).join('')+'</details>').join('')).join('')+
+ '<h3>Bitácora</h3>'+q.log.filter(l=>l.text.startsWith('Pista')).length+' pistas · '+q.log.filter(l=>l.text.startsWith('Intento')).length+' errores'+q.log.map(l=>'<div class="box">'+l.level+'.'+l.step+' · '+esc(l.text)+'</div>').join('')+btn('Descargar registro','download([db.players['+i+']])'))
+}
+function grade(i,k,j,c,v){let q=db.players[i];q[k][j].scores[c]=v===''?null:Number(v);save();$('report').innerHTML=report(q)}
+function download(data){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='MathQuest-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+async function mergeFiles(files){
+ for(let f of files)try{
+  let data=JSON.parse(await f.text());
+  if(!Array.isArray(data)||!data.every(q=>typeof q.id==='string'&&typeof q.alias==='string'&&typeof q.team==='string'&&Number.isInteger(q.avatar)&&avatars[q.avatar]&&[0,1,2,3,4,5].includes(q.level)&&[0,1,2,3].includes(q.step)&&[0,1].includes(q.route)&&Array.isArray(q.solutions)&&q.solutions.every(s=>typeof s.text==='string')&&Array.isArray(q.log)&&q.log.every(l=>Number.isInteger(l.level)&&Number.isInteger(l.step)&&typeof l.text==='string')&&[q.pre,q.post].every(a=>Array.isArray(a)&&a.length<=4&&a.every(r=>Array.isArray(r.answers)&&r.answers.length===3&&r.answers.every(s=>typeof s==='string')&&Array.isArray(r.scores)&&r.scores.length===3&&r.scores.every(s=>[null,0,1,2].includes(s))))))throw Error();
+  for(let q of data){
+   let i=db.players.findIndex(r=>r.id===q.id);
+   if(i<0)db.players.push(q);
+   else if(confirm('¿Actualizar la partida de '+q.alias+'? Se conservarán las notas locales para respuestas idénticas.')){
+    for(let k of ['pre','post'])q[k].forEach((r,j)=>{let old=db.players[i][k][j];if(old&&JSON.stringify(old.answers)===JSON.stringify(r.answers))r.scores=r.scores.map((s,c)=>old.scores[c]??s)});
+    db.players[i]=q
+   }
+  }
+ }catch{alert('Archivo inválido: '+f.name)}
+ p=db.players[db.current];save();teacher()
+}
+render();
+</script></body></html>
