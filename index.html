@@ -1,271 +1,2674 @@
 <!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MathQuest · Feria escolar</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(#70cffa,#fff2b7);color:#162743;font:16px/1.45 system-ui,sans-serif}body,html{height:100%;overflow:hidden}button,input,textarea,select{font:inherit;border:0;padding:11px 15px;border-radius:15px;background:#edf2fa;color:inherit;max-width:100%}button{font-weight:750;cursor:pointer;transition:transform .15s}button:hover{transform:translateY(-2px);background:#d3ecff}button:disabled{opacity:.55;cursor:default}button.active,.primary{background:#183465;color:white}.primary:hover,button.active:hover{background:#295098}button.gold{background:#ffcf48;color:#172a51;box-shadow:0 4px #db9025}h1,h2,h3,p{margin:0 0 12px}h2{line-height:1.15;font-size:27px}small,.muted{color:#50617e;font-size:14px}a-scene{position:absolute!important;inset:0}header,footer,#tip{position:fixed;z-index:2;display:flex;align-items:center;gap:9px}header{top:16px;left:3%;right:3%}.brand{letter-spacing:-1px;font-size:24px;font-weight:1000;color:#162c55;line-height:1}.brand b{color:#fff;text-shadow:0 2px #468ac4}.brand small{display:block;font-size:10px;letter-spacing:2px;margin-top:7px;color:#183465}header button,footer{background:#fff;box-shadow:0 5px 20px #15356620}footer{bottom:22px;left:50%;transform:translateX(-50%);width:min(94%,710px);border-radius:24px;padding:16px 20px;justify-content:space-between}footer strong{font-size:20px;display:block}#tip{bottom:125px;background:#122849d9;color:white;padding:6px 14px;left:50%;transform:translateX(-50%);border-radius:20px;font-size:13px;white-space:nowrap}dialog{color:inherit;border:0;border-radius:26px;padding:25px;width:min(94%,580px);max-height:90dvh;box-shadow:0 25px 90px #0a244955}dialog::backdrop{background:#13284788;backdrop-filter:blur(4px)}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.stack{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.right{margin-left:auto}.box{padding:15px;background:#edf7ff;border-radius:16px;overflow-wrap:anywhere}.warn{background:#fff1ca}.ok{background:#d6f8e6}label{display:block;font-weight:650}input,textarea,select{width:100%;margin-top:4px;font-weight:400}textarea{min-height:86px}#close{float:right;padding:6px 13px;margin-left:6px}.tag{font-size:12px;letter-spacing:1.5px;color:#3265ae;font-weight:850;margin:5px 0 12px}.avatar{font-size:30px}table{width:100%;font-size:14px;text-align:left}td,th{padding:4px}summary{cursor:pointer;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:#008764}#map{display:flex;gap:5px}#map button{padding:6px;width:34px;border-radius:50%}
-@media(max-width:700px){header{flex-wrap:wrap;top:10px;gap:5px}header button{padding:9px;font-size:13px}.brand{font-size:19px}.brand small{letter-spacing:1px}footer{flex-wrap:wrap;padding:12px 14px;bottom:12px}footer strong{font-size:16px}#tip{bottom:148px;font-size:11px}#map{order:3;width:100%;justify-content:center}dialog{padding:18px}footer button{font-size:14px}#status{max-width:60%}}
-@media(max-height:500px){#tip{display:none}footer{padding:7px 12px;bottom:6px}header{top:6px}}
-</style>
-<script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
-</head>
-<body>
-<a-scene embedded vr-mode-ui="enabled:false" xr-mode-ui="enabled:false" renderer="antialias:true;colorManagement:true" background="color:#83d5ff">
-<a-sky color="#83d5ff"></a-sky>
-<a-entity light="type:hemisphere;color:#fff;groundColor:#ffeacb;intensity:1.9"></a-entity>
-<a-entity light="type:directional;intensity:1.65" position="-5 10 6"></a-entity>
-<a-entity id="world"></a-entity>
-<a-camera id="cam" position="0 2.2 6" look-controls="enabled:false" wasd-controls="enabled:false" fov="57"></a-camera>
-</a-scene>
-<header><div class="brand">Math<b>Quest</b><small>FERIA ESCOLAR</small></div><button class="right" id="profile" onclick="profiles()">Avatar</button><button onclick="home()">⌂ Inicio</button><button onclick="teacher()">Docente</button></header>
-<div id="tip">Arrastra para mirar · Toca un puesto o usa el mapa</div>
-<footer><div id="status"></div><div id="map"></div><button class="gold" id="go" onclick="next()"></button></footer>
-<dialog id="panel"><button id="close" onclick="panel.close()" aria-label="Cerrar">×</button><div id="content"></div></dialog>
-<script>
-const $=id=>document.getElementById(id),panel=$('panel'),scene=document.querySelector('a-scene');
-const names=['Caja','Bebidas','Receta','Ofertas','Gran final'], badges=['Cajero','Medidor','Chef','Estratega','Portavoz'];
-let yaw=0,targets=[],camera,ray,pointer;
-function home(){
- const player=db.players[db.current];
- yaw=player||innerWidth<750?(2-Math.min(player?.level||0,4))*.405:0;
- if(camera)camera.rotation.y=yaw
-}
-function build(){
- const T=AFRAME.THREE,root=$('world').object3D;
- camera=$('cam').object3D;ray=new T.Raycaster();
- const cube=new T.BoxGeometry(),ball=new T.DodecahedronGeometry(.5),cyl=new T.CylinderGeometry(.5,.5,1,12),mats={};
- function shape(g,color,x,y,z,w,h,d,geo=cube){
-  const o=new T.Mesh(geo,mats[color]??=new T.MeshStandardMaterial({color,flatShading:true}));
-  o.scale.set(w,h,d);o.position.set(x,y,z);g.add(o);return o
- }
- const group=(x,y,z)=>{let g=new T.Group();g.position.set(x,y,z);root.add(g);return g};
- const cream='#fff4cf',wood='#9b4b2c',ink='#183465',yellow='#ffd238';
- function sign(g,s,x,y,z,w,h){
-  let c=document.createElement('canvas');c.width=512;c.height=128;
-  let ctx=c.getContext('2d');ctx.fillStyle=ink;ctx.beginPath();ctx.roundRect(0,0,512,128,32);ctx.fill();ctx.font='900 76px sans-serif';ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText(s,256,90,470);
-  let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
-  let o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:true}));o.position.set(x,y,z);g.add(o)
- }
- shape(root,'#84cf68',0,-.12,0,100,.2,100);
- shape(root,'#ffdc99',0,0,5,22,.04,22,cyl);
- for(let j=0;j<36;j++){
-  let a=j*2.4,x=Math.sin(a),z=Math.cos(a),r=14+j%4;
-  shape(root,wood,x*r,1,5+z*r,.45,2,.45,cyl);
-  shape(root,['#36aa70','#8ecf41','#50bf65'][j%3],x*r,2.6+j%3*.4,5+z*r,3,4,3,ball);
-  shape(root,'#69b9b1',x*27,-1,5+z*27,13,12+j%5,12,ball);
-  if(j%3===0)for(let k=-1;k<2;k++)shape(root,'#ffffff',x*20+k*1.7,7+j%5,5+z*20,4,k?1.4:2.7,3,ball)
- }
- for(let i=0;i<5;i++){
-  let a=(i-2)*.405,g=group(10*Math.sin(a),0,6-10*Math.cos(a));g.rotation.y=-a;
-  let color=['#f45454','#06ad99','#f99b1d','#8a61dc','#ee498a'][i];
-  let put=(...args)=>shape(g,...args);
-  put('#eab975',0,.03,.3,3.85,.06,2.8);
-  put(color,0,.62,.48,3.25,1.1,.95);put(wood,0,1.21,.48,3.5,.13,1.13);
-  put(cream,0,.28,.97,3.24,.12,.04);
-  for(let x of [-1.48,1.48])put(wood,x,1.6,0,.14,3,.14);
-  for(let j=-4;j<=4;j++){
-   let col=j%2?cream:color;
-   put(col,j*.4,3,0,.405,.14,2.2).rotation.x=.24;
-   put(col,j*.4,2.63,1.05,.405,.35,.12);
-   put(col,j*.4,2.47,1.05,.4,.32,.13,ball)
-  }
-  sign(g,(i+1)+'  '+names[i],0,3.52,.15,2.85,.71);
-  for(let k=-1;k<=1;k+=2){
-   put(cream,k*.98,1.53,.48,.48,.5,.45,cyl);
-   put(color,k*.98,1.86,.48,.55,.43,.5,ball);
-   put('#409549',k*.98,2.1,.48,.26,.13,.15,ball)
-  }
-  if(i===0){put(ink,0,1.56,.48,.96,.53,.54);put('#88f4bb',0,1.63,.77,.69,.23,.04)}
-  if(i===1)for(let k=-1;k<=1;k++){put('#ffd842',k*.36,1.52,.5,.31,.49,.31,cyl);put('#ff4949',k*.36,1.91,.5,.04,.38,.04,cyl).rotation.z=.2}
-  if(i===2){put('#bd6632',0,1.54,.5,1,.55,.9,cyl);put(cream,0,1.84,.5,1.06,.16,.94,cyl);put('#f13c47',0,2,.5,.28,.28,.28,ball)}
-  if(i===3)sign(g,'−20 %',0,1.65,.62,1.26,.49);
-  if(i===4){put(yellow,0,1.67,.5,.18,.7,.18,cyl);put(yellow,0,1.98,.5,.85,.71,.85,ball);put(ink,0,1.35,.5,.72,.14,.5)}
-  for(let j=0;j<4;j++)put(cream,0,.06,2+j*1.42,1.12-j*.16,.04,.75,cyl);
-  let hitArea=new T.Mesh(cube,new T.MeshBasicMaterial({visible:false}));
-  hitArea.position.set(0,1.85,.45);hitArea.scale.set(3.6,3.7,1.5);g.add(hitArea);
-  g.traverse(o=>{if(o.isMesh){o.userData.level=i;targets.push(o)}})
- }
- for(let j=-15;j<=15;j++){
-  let x=j*.5,y=4.08+x*x*.023;
-  shape(root,[yellow,'#ff5668','#19b698',cream][(j+16)%4],x,y,0,.43,.54,.06,new T.ConeGeometry(.5,1,3)).rotation.z=Math.PI;
-  shape(root,wood,x,y+.27,0,.54,.025,.04).rotation.z=x*.046
- }
- const canvas=scene.canvas;
- canvas.onpointerdown=e=>{pointer=[e.clientX,e.clientY,yaw];canvas.setPointerCapture(e.pointerId)};
- canvas.onpointermove=e=>{if(pointer)camera.rotation.y=yaw=pointer[2]+(e.clientX-pointer[0])*.004};
- canvas.onpointercancel=()=>pointer=null;
- canvas.onpointerup=e=>{
-  if(!pointer)return;let tap=Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1])<9;pointer=null;if(!tap)return;
-  ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},scene.camera);
-  let hit=ray.intersectObjects(targets,false)[0];if(hit)visit(hit.object.userData.level)
- };
-}
-function startScene(){build();home()}
-if(window.AFRAME){if(scene.hasLoaded)setTimeout(startScene,0);else scene.addEventListener('loaded',()=>setTimeout(startScene,0))}
-else $('tip').textContent='Vista sin 3D · Usa los números para jugar';
-const avatars=['🦊','🐼','🐯','🐸','🐨','🐵'],key='mq-feria-v1';
-let db={players:[],current:0},p,avatar=0;
-try{db=JSON.parse(localStorage.getItem(key))||db}catch{}
-p=db.players[db.current];
-const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const btn=(text,action,cl='')=>`<button class="${cl}" onclick="${action}">${text}</button>`;
-function show(tag,title,body){
- $('content').innerHTML=`<div class="tag">${tag}</div><h2>${title}</h2><div class="stack">${body}</div>`;
- if(!panel.open)panel.showModal();panel.scrollTop=0
-}
-function save(){
- try{localStorage.setItem(key,JSON.stringify(db))}catch{$('tip').textContent='Almacenamiento lleno o bloqueado · Exporta tu avance'}
- render()
-}
-function render(){
- const n=p?.level||0;
- $('profile').textContent=p?avatars[p.avatar]+' '+p.alias:'Elegir avatar';
- $('status').innerHTML=p?`<small>★ ${n*100} puntos · ${n}/5 insignias</small><strong>${p.pre.length<4?'Diagnóstico':names[n]|| (p.post.length<4?'Evaluación final':'Feria completada')}</strong>`:'<small>1.º de secundaria · 5 misiones</small><strong>La aventura matemática</strong>';
- $('go').textContent=!p?'Jugar ›':p.post.length===4?'Ver logros':'Continuar ›';
- $('map').innerHTML=names.map((s,i)=>btn(i<n?'🏅':i+1,'visit('+i+')',i===n?'active':'')).join('');
- [...$('map').children].forEach((b,i)=>b.title=names[i]+(i<n?' · '+badges[i]:''))
-}
-function profiles(){
- show('MI EQUIPO','Elige tu avatar',db.players.map((q,i)=>btn(avatars[q.avatar]+' '+esc(q.alias)+' · '+esc(q.team)+' · '+q.level+'/5','selectPlayer('+i+')')).join('')+
- `<form class="stack" onsubmit="newPlayer(event)"><div class="row" id="avatars"></div><label>Nuevo alias<input required maxlength="12" id="alias" placeholder="Ej. Sol7"></label><label>Equipo<input id="team" required maxlength="24" placeholder="Ej. Los Cóndores"></label><small>Usa un apodo. El avance queda en este navegador. El panel docente es local y abierto.</small><button class="primary">Empezar diagnóstico</button></form>`);pick(0)
-}
-function pick(i){avatar=i;$('avatars').innerHTML=avatars.map((v,j)=>`<button type="button" class="avatar ${j===i?'active':''}" onclick="pick(${j})">${v}</button>`).join('')}
-function newPlayer(e){
- e.preventDefault();let alias=$('alias').value.trim(),team=$('team').value.trim();
- if(!alias||!team||db.players.some(q=>q.alias===alias&&q.team===team))return alert('Usa un alias nuevo en tu equipo y completa ambos campos.');
- db.players.push({id:Date.now()+'-'+Math.random(),alias,team,avatar,pre:[],post:[],level:0,step:0,log:[],solutions:[],route:0});
- selectPlayer(db.players.length-1);next()
-}
-function selectPlayer(i){p=db.players[db.current=i];save();panel.close();home()}
-const exams={
- pre:['La caja tiene S/ 64. Pagas S/ 19. ¿Qué saldo queda?','Usas 3/4 de un litro. ¿Cuántos litros son en decimal?','Con 2 limones preparas 4 vasos. ¿Cuántos limones necesitas para 14 vasos?','Un cartel cuesta S/ 60. Si descuentan el 15 %, ¿cuánto pagas?'],
- post:['La caja tiene S/ 73. Pagas S/ 28. ¿Qué saldo queda?','Usas 3/5 de un litro. ¿Cuántos litros son en decimal?','Con 3 naranjas preparas 6 vasos. ¿Cuántas necesitas para 16 vasos?','Una mesa cuesta S/ 80. Si descuentan el 15 %, ¿cuánto pagas?']
-};
-const labels=['Operación','Cálculo','Explicación'];
-function exam(k){
- let i=p[k].length;
- show((k==='pre'?'SEMANA 1 · DIAGNÓSTICO':'SEMANA 7 · EVALUACIÓN FINAL')+' · '+(i+1)+'/4',names[i],
- `<div class="box">${exams[k][i]}</div><form class="stack" onsubmit="recordExam(event,'${k}')">${['¿Qué operación eliges?','Cálculo y resultado con unidad','¿Por qué funciona?'].map((s,j)=>`<label>${s}<input required pattern=".*\\S.*" maxlength="300" id="a${j}"></label>`).join('')}<button class="primary">Enviar respuesta</button></form><small>Tu docente calificará cada criterio de 0 a 2. Máximo de 24 puntos.</small>`)
-}
-function recordExam(e,k){e.preventDefault();p[k].push({answers:labels.map((_,i)=>$('a'+i).value),scores:[null,null,null]});save();if(p[k].length===4){panel.close();home();if(k==='post')results()}else next()}
-function next(){if(!p)return profiles();if(p.pre.length<4)return exam('pre');if(p.level<5)return visit(p.level);if(p.post.length<4)return exam('post');results()}
-function visit(i){
- if(!p)return profiles();
- if(camera)camera.rotation.y=yaw=-(i-2)*.405;
- if(i<p.level)return show('🏅 '+badges[i],names[i],p.solutions.filter(s=>s.i===i).map(s=>'<div class="box">'+esc(s.text)+'</div>').join('')+btn('Continuar','next()','primary'));
- if(p.pre.length<4||i>p.level)return show('MAPA · '+names[i],'Antes de entrar',`Completa primero ${p.pre.length<4?'el diagnóstico':names[p.level]}.`+btn('Continuar','next()','primary'));
- challenge()
-}
-// Pregunta, alternativas, índice correcto, pista, refuerzo y explicación.
-const missions=[
- [
- ['Tienes S/ 50 y gastas S/ 12 en ingredientes. ¿Qué saldo queda?',['S/ 62','S/ 38','S/ 42'],1,'Una compra es una salida de dinero.','Caja inicial S/ 50 → salida de S/ 12 ↓. Retrocede 12 desde 50.','50 − 12 = 38. El gasto reduce la caja.'],
- ['¿Por qué registras −12?',['Porque el saldo es negativo','Porque es una venta','Porque el dinero sale de la caja'],2,'Piensa en quién recibe el dinero.','El vendedor recibe tu pago. Tu equipo entrega dinero.','El signo depende del sentido del movimiento.'],
- ['Reto extra · Entran S/ 17 por ventas y devuelves S/ 5. Partías de S/ 38. ¿Saldo?',['S/ 50','S/ 60','S/ 26'],0,'Identifica una entrada y una salida.','Suma la venta al saldo y luego resta la devolución.','38 + 17 − 5 = 50 soles.']
- ],
- [],
- [
- ['Una jarra para 8 vasos lleva 6 limones. ¿Cuántos necesitas para 24 vasos?',['12','18','22'],1,'¿Cuántas veces cabe 8 en 24?','Dos jarras dan 16 vasos. Falta una jarra de 8.','24 ÷ 8 = 3 jarras. 3 × 6 = 18 limones.'],
- ['Reto extra · Con la misma receta, ¿cuántos limones necesitas para 36 vasos?',['24','30','27'],2,'Calcula primero la cantidad por vaso.','Para 4 vasos necesitas 3 limones. Forma grupos de 4.','36 × 6/8 = 27 limones.']
- ],
- [
- ['Un paquete de S/ 40 tiene 25 % de descuento. ¿Cuánto pagas?',['S/ 30','S/ 10','S/ 35'],0,'25 % es un cuarto del precio.','Distingue el ahorro del precio que pagas.','Ahorras S/ 10 y pagas S/ 30.'],
- ['Reto extra · Si compras dos paquetes con esa oferta, ¿cuánto ahorras en total?',['S/ 60','S/ 20','S/ 10'],1,'Compara el total habitual con el rebajado.','Calcula el ahorro por cada uno de los dos paquetes.','80 − 60 = 20 soles de ahorro.']
- ],
- [
- ['Truco de feria · Rebaja 20 % a S/ 100 y después aplica 20 % de recargo. Anticipa el precio final.',['S/ 100','S/ 104','S/ 96'],2,'El recargo se aplica al precio ya rebajado.','Tras el descuento quedan S/ 80. Calcula la quinta parte de 80.','100 − 20 = 80. Luego 80 + 16 = 96. Las bases son distintas.']
- ]
-];
-const routes=[
- ['24 vasos de ¼ L. ¿Cuántos litros necesitas?',['4 L','6 L','12 L'],1,'Agrupa los vasos de cuatro en cuatro.','Cuatro cuartos hacen un litro. Divide 24 entre 4.','24 × ¼ = 6 litros.'],
- ['Cada vaso tiene 250 mL. ¿Cuánto suman 24 vasos en litros?',['0,6 L','60 L','6 L'],2,'1000 mL equivalen a 1 L.','250 mL son 0,25 L. Multiplica por 24.','24 × 0,25 = 6 litros.']
-];
-function log(text){p.log.push({level:p.level+1,step:p.step+1,text});save()}
-function challenge(){
- let i=p.level,j=p.step,tag='MISIÓN '+(i+1)+' · '+p.team;
- if(i===1&&!j&&!p.chosen)return show(esc(tag),'24 vasos de 250 mL','Elige por dónde empezar. Después compararás ambas estrategias.'+btn('Fracciones','route(0)')+btn('Decimales','route(1)'));
- let q=i===1?routes[(p.route+j)%2]:missions[i][j];
- if((i===1&&j>=2)||!q)return explain();
- show(esc(tag),names[i],`<div class="box">${q[0]}</div>`+q[1].map((v,k)=>btn(v,'answer('+k+')')).join('')+btn('💡 Pista','hint()')+'<div id="feedback" aria-live="polite"></div>')
-}
-function route(n){p.route=n;p.chosen=true;log('Ruta '+(n?'decimal':'fraccionaria'));challenge()}
-function question(){return p.level===1?routes[(p.route+p.step)%2]:missions[p.level][p.step]}
-function hint(){let t=question()[3];log('Pista · '+t);$('feedback').innerHTML='<div class="box warn">'+t+'</div>'}
-function answer(k){
- let q=question(),ok=k===q[2];log((ok?'Acierto':'Intento incorrecto')+' · '+q[0]+' → '+q[1][k]);
- if(!ok){$('feedback').innerHTML='<div class="box warn">'+(p.level===0&&p.step===0?avatars[p.avatar]+' Vuelve a la caja. ':'')+q[4]+' Inténtalo otra vez.</div>';return}
- p.solutions.push({i:p.level,text:q[5]});p.step++;save();
- show('¡BIEN HECHO!',names[p.level],'<div class="box ok">'+q[5]+'</div>'+btn('Seguir','challenge()','primary'))
-}
-const prompts=['Explica con tus palabras qué sumaste y qué restaste.','Compara ¼ y 0,25. ¿Por qué las dos rutas dan 6 L?','¿Qué debes mantener constante al cambiar las porciones?','Explica cómo distingues el descuento del precio final.','Reproduce el truco ante otro equipo. Explica por qué el precio termina en S/ 96.'];
-function explain(){
- let i=p.level;
- show('DEFENSA · '+(i+1)+'/5',i===4?'Presupuesto del equipo':'Justifica tu decisión',
- `<form class="stack" onsubmit="finish(event)">${i===4?`<div class="box">Acuerden un presupuesto para 24 visitantes. Cada uno compra un vaso. Cuentan con S/ 50 iniciales. El descuento se aplica a los insumos.</div>
- ${['Costo de insumos para 24 vasos (S/)','Descuento (%)','Precio de venta por vaso (S/)'].map((s,j)=>`<label>${s}<input type="number" id="b${j}" min="${j===1?0:.01}" max="${j===1?100:10000}" step=".01" required value="${[40,20,3][j]}" oninput="budget()"></label>`).join('')}<div class="box" id="budget"></div><label>¿Qué cambiarías para 36 visitantes y por qué?<textarea id="change" required maxlength="500"></textarea></label><label>Pregunta del equipo rival y tu respuesta<textarea required maxlength="500" id="rival"></textarea></label>`:''}
- <label>${prompts[i]}<textarea id="why" maxlength="600" required></textarea></label><small>El docente revisará tu explicación. La insignia registra la entrega.</small><button class="gold">Marcar insignia · ${badges[i]}</button></form>`);
- if(i===4)budget()
-}
-function budget(){
- let [c,d,v]=[0,1,2].map(j=>Number($('b'+j).value));
- return $('budget').innerText=[24,36].map(n=>{
- let gross=c*n/24,cost=Math.round(gross*(100-d))/100;
- return n+' vasos · '+n/4+' L · '+n*.75+' limones · Insumos S/ '+gross.toFixed(2)+' con '+d+' % de descuento → S/ '+cost.toFixed(2)+' · Ventas S/ '+(n*v).toFixed(2)+' · Saldo S/ '+(50-cost+n*v).toFixed(2)+(cost>50?' · Falta capital inicial':'')
- }).join('\n\n')
-}
-function finish(e){
- e.preventDefault();let i=p.level,parts=[...e.target.querySelectorAll('textarea')].map(a=>a.value.trim());
- if(parts.some(t=>t.length<5))return alert('Completa cada explicación.');
- if(i===4)parts.unshift(budget());
- p.solutions.push({i,text:parts.join(' • ')});log('Defensa · '+parts.join(' • '));p.level++;p.step=0;save();home();
- show('+100 PUNTOS','🏅 '+badges[i],'<progress max="5" value="'+p.level+'"></progress>'+p.level+' de 5 insignias'+btn('Volver a la feria','panel.close();home()','primary')+btn(i===4?'Evaluación final':'Siguiente puesto','next()'))
-}
-function score(q,k,c){
- let a=q[k].flatMap(r=>c===undefined?r.scores:[r.scores[c]]);
- return q[k].length===4&&!a.includes(null)?a.reduce((x,y)=>x+y,0):'—'
-}
-function report(q){
- return '<table><tr><th>Criterio</th><th>Inicial</th><th>Final</th><th>Cambio</th></tr>'+[0,1,2,undefined].map(c=>{
- let a=score(q,'pre',c),b=score(q,'post',c);
- return '<tr><td>'+(labels[c]||'Total /24')+'</td><td>'+a+'</td><td>'+b+'</td><td>'+(Number.isFinite(b-a)?b-a:'—')+'</td></tr>'
- }).join('')+'</table><small>— Pendiente de completar o calificar.</small>'
-}
-function results(){show('MI MAPA',esc(p.alias),badges.map((s,i)=>btn('🏅 '+s,'visit('+i+')')).join('')+report(p)+btn('Descargar mi registro','download([p])'))}
-function teacher(){
- let all=db.players,n=all.length,passed=all.filter(q=>score(q,'post')>=18).length,graded=all.filter(q=>score(q,'post')!=='—').length;
- show('PANEL DOCENTE · LOCAL','Progreso de la clase',
- `<div class="box">Meta · 80 % con 18/24 o más<br>Logrado por ${passed} de ${n} estudiantes ${n?'('+Math.round(1000*passed/n)/10+' %)':''}.<br>${n-graded} pendientes de evaluación final. ${n&&graded===n?(passed/n>=.8?'Meta alcanzada.':'Meta pendiente.'):''}</div><small>Sem. 1 · Diagnóstico. Sem. 2 a 6 · Una misión semanal. Sem. 7 · Evaluación final. Toca un alias para calificar.</small>`+
- all.map((q,i)=>btn(esc(q.team)+' · '+esc(q.alias)+' · '+q.level+'/5 · '+score(q,'pre')+' → '+score(q,'post'),'review('+i+')')).join('')+
- btn('Exportar registros JSON','download(db.players)')+
- '<label>Reunir registros de otros dispositivos<input type="file" accept=".json" multiple onchange="mergeFiles(this.files)"></label><small>Importa solo archivos de confianza. Cada registro se identifica por partida. Conserva el JSON en privado.</small>')
-}
-function review(i){
- let q=db.players[i];
- show('RÚBRICA · '+esc(q.team),esc(q.alias),btn('‹ Clase','teacher()')+ '<div id="report">'+report(q)+'</div><div class="box">0 · Ausente o incorrecto. 1 · Parcial, con un error o sin justificar del todo. 2 · Operación pertinente, cálculo correcto o explicación completa, según el criterio.</div>'+
- ['pre','post'].map((k,t)=>'<h3>'+(t?'Final':'Inicial')+'</h3>'+q[k].map((r,j)=>`<details><summary>${j+1}. ${exams[k][j]}</summary><small>Referencia · ${[['45 soles','0,75 L','7 limones','51 soles'],['45 soles','0,6 L','8 naranjas','68 soles']][t][j]}</small>`+
- labels.map((s,c)=>`<label>${s} · ${esc(r.answers[c])}<select onchange="grade(${i},'${k}',${j},${c},this.value)">${[null,0,1,2].map(v=>`<option value="${v??''}" ${v===r.scores[c]?'selected':''}>${v??'Sin calificar'}</option>`).join('')}</select></label>`).join('')+'</details>').join('')).join('')+
- '<h3>Bitácora</h3>'+q.log.filter(l=>l.text.startsWith('Pista')).length+' pistas · '+q.log.filter(l=>l.text.startsWith('Intento')).length+' errores'+q.log.map(l=>'<div class="box">'+l.level+'.'+l.step+' · '+esc(l.text)+'</div>').join('')+btn('Descargar registro','download([db.players['+i+']])'))
-}
-function grade(i,k,j,c,v){let q=db.players[i];q[k][j].scores[c]=v===''?null:Number(v);save();$('report').innerHTML=report(q)}
-function download(data){
- let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='MathQuest-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
-}
-async function mergeFiles(files){
- for(let f of files)try{
-  let data=JSON.parse(await f.text());
-  if(!Array.isArray(data)||!data.every(q=>typeof q.id==='string'&&typeof q.alias==='string'&&typeof q.team==='string'&&Number.isInteger(q.avatar)&&avatars[q.avatar]&&[0,1,2,3,4,5].includes(q.level)&&[0,1,2,3].includes(q.step)&&[0,1].includes(q.route)&&Array.isArray(q.solutions)&&q.solutions.every(s=>typeof s.text==='string')&&Array.isArray(q.log)&&q.log.every(l=>Number.isInteger(l.level)&&Number.isInteger(l.step)&&typeof l.text==='string')&&[q.pre,q.post].every(a=>Array.isArray(a)&&a.length<=4&&a.every(r=>Array.isArray(r.answers)&&r.answers.length===3&&r.answers.every(s=>typeof s==='string')&&Array.isArray(r.scores)&&r.scores.length===3&&r.scores.every(s=>[null,0,1,2].includes(s))))))throw Error();
-  for(let q of data){
-   let i=db.players.findIndex(r=>r.id===q.id);
-   if(i<0)db.players.push(q);
-   else if(confirm('¿Actualizar la partida de '+q.alias+'? Se conservarán las notas locales para respuestas idénticas.')){
-    for(let k of ['pre','post'])q[k].forEach((r,j)=>{let old=db.players[i][k][j];if(old&&JSON.stringify(old.answers)===JSON.stringify(r.answers))r.scores=r.scores.map((s,c)=>old.scores[c]??s)});
-    db.players[i]=q
-   }
-  }
- }catch{alert('Archivo inválido: '+f.name)}
- p=db.players[db.current];save();teacher()
-}
-render();
-</script></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MathQuest · Feria escolar</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: linear-gradient(#70cffa, #fff2b7);
+        color: #162743;
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      body,
+      html {
+        height: 100%;
+        overflow: hidden;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        border: 0;
+        padding: 11px 15px;
+        border-radius: 15px;
+        background: #edf2fa;
+        color: inherit;
+        max-width: 100%;
+      }
+      button {
+        font-weight: 750;
+        cursor: pointer;
+        transition: transform 0.15s;
+      }
+      button:hover {
+        transform: translateY(-2px);
+        background: #d3ecff;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+      button.active,
+      .primary {
+        background: #183465;
+        color: white;
+      }
+      .primary:hover,
+      button.active:hover {
+        background: #295098;
+      }
+      button.gold {
+        background: #ffcf48;
+        color: #172a51;
+        box-shadow: 0 4px #db9025;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 12px;
+      }
+      h2 {
+        line-height: 1.15;
+        font-size: 27px;
+      }
+      small,
+      .muted {
+        color: #50617e;
+        font-size: 14px;
+      }
+      a-scene {
+        position: absolute !important;
+        inset: 0;
+      }
+      header,
+      footer,
+      #tip {
+        position: fixed;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      header {
+        top: 16px;
+        left: 3%;
+        right: 3%;
+      }
+      .brand {
+        letter-spacing: -1px;
+        font-size: 24px;
+        font-weight: 1000;
+        color: #162c55;
+        line-height: 1;
+      }
+      .brand b {
+        color: #fff;
+        text-shadow: 0 2px #468ac4;
+      }
+      .brand small {
+        display: block;
+        font-size: 10px;
+        letter-spacing: 2px;
+        margin-top: 7px;
+        color: #183465;
+      }
+      header button,
+      footer {
+        background: #fff;
+        box-shadow: 0 5px 20px #15356620;
+      }
+      footer {
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(94%, 710px);
+        border-radius: 24px;
+        padding: 16px 20px;
+        justify-content: space-between;
+      }
+      footer strong {
+        font-size: 20px;
+        display: block;
+      }
+      #tip {
+        bottom: 125px;
+        background: #122849d9;
+        color: white;
+        padding: 6px 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 20px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      dialog {
+        color: inherit;
+        border: 0;
+        border-radius: 26px;
+        padding: 25px;
+        width: min(94%, 580px);
+        max-height: 90dvh;
+        box-shadow: 0 25px 90px #0a244955;
+      }
+      dialog::backdrop {
+        background: #13284788;
+        backdrop-filter: blur(4px);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .stack {
+        display: grid;
+        gap: 10px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .right {
+        margin-left: auto;
+      }
+      .box {
+        padding: 15px;
+        background: #edf7ff;
+        border-radius: 16px;
+        overflow-wrap: anywhere;
+      }
+      .warn {
+        background: #fff1ca;
+      }
+      .ok {
+        background: #d6f8e6;
+      }
+      label {
+        display: block;
+        font-weight: 650;
+      }
+      input,
+      textarea,
+      select {
+        width: 100%;
+        margin-top: 4px;
+        font-weight: 400;
+      }
+      textarea {
+        min-height: 86px;
+      }
+      #close {
+        float: right;
+        padding: 6px 13px;
+        margin-left: 6px;
+      }
+      .tag {
+        font-size: 12px;
+        letter-spacing: 1.5px;
+        color: #3265ae;
+        font-weight: 850;
+        margin: 5px 0 12px;
+      }
+      .avatar {
+        font-size: 30px;
+      }
+      table {
+        width: 100%;
+        font-size: 14px;
+        text-align: left;
+      }
+      td,
+      th {
+        padding: 4px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: bold;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      progress {
+        width: 100%;
+        accent-color: #008764;
+      }
+      #map {
+        display: flex;
+        gap: 5px;
+      }
+      #map button {
+        padding: 6px;
+        width: 34px;
+        border-radius: 50%;
+      }
+      @media (max-width: 700px) {
+        header {
+          flex-wrap: wrap;
+          top: 10px;
+          gap: 5px;
+        }
+        header button {
+          padding: 9px;
+          font-size: 13px;
+        }
+        .brand {
+          font-size: 19px;
+        }
+        .brand small {
+          letter-spacing: 1px;
+        }
+        footer {
+          flex-wrap: wrap;
+          padding: 12px 14px;
+          bottom: 12px;
+        }
+        footer strong {
+          font-size: 16px;
+        }
+        #tip {
+          bottom: 148px;
+          font-size: 11px;
+        }
+        #map {
+          order: 3;
+          width: 100%;
+          justify-content: center;
+        }
+        dialog {
+          padding: 18px;
+        }
+        footer button {
+          font-size: 14px;
+        }
+        #status {
+          max-width: 60%;
+        }
+      }
+      @media (max-height: 500px) {
+        #tip {
+          display: none;
+        }
+        footer {
+          padding: 7px 12px;
+          bottom: 6px;
+        }
+        header {
+          top: 6px;
+        }
+      }
+      body {
+        font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+      }
+      button {
+        touch-action: manipulation;
+      }
+      header {
+        flex-wrap: wrap;
+      }
+      header button {
+        font-size: 14px;
+        padding: 10px 14px;
+      }
+      .brand {
+        font-size: 26px;
+        letter-spacing: -1.5px;
+      }
+      #vr {
+        background: #183465;
+        color: white;
+      }
+      footer {
+        width: min(94%, 820px);
+        border: 3px solid #fff;
+        box-shadow:
+          0 6px #bed7e8,
+          0 10px 28px #10234e40;
+      }
+      #go {
+        font-size: 18px;
+        padding: 13px 23px;
+      }
+      #tip {
+        bottom: 133px;
+      }
+      #map button {
+        border: 2px solid #c9dbeb;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+      }
+      #map button.active {
+        background: #087f71;
+        border-color: #86e3cf;
+      }
+      dialog {
+        padding: 24px;
+        box-shadow:
+          0 7px #c6d9e9,
+          0 20px 80px #1b335877;
+      }
+      dialog.play {
+        width: min(94%, 485px);
+        margin: auto max(3vw, calc((100vw - 1360px) / 2)) auto auto;
+        max-height: 93dvh;
+      }
+      dialog.play::backdrop {
+        background: linear-gradient(90deg, #12244215, #1428495e);
+        backdrop-filter: none;
+      }
+      body:has(dialog.play[open]) :is(footer, #tip, header) {
+        visibility: hidden;
+      }
+      .story {
+        font-weight: 600;
+        font-size: 18px;
+        white-space: pre-line;
+        line-height: 1.42;
+      }
+      .play h2 {
+        color: #143562;
+        letter-spacing: -0.7px;
+        margin-bottom: 14px;
+      }
+      .play .tag {
+        font-weight: 900;
+        color: #08776b;
+        font-size: 12px;
+        letter-spacing: 1px;
+      }
+      .choice {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 12px;
+        min-height: 52px;
+        border: 2px solid #d8e5f3;
+        background: #f6faff;
+        box-shadow: 0 3px #d8e5f3;
+        padding: 10px 14px;
+      }
+      .choice:hover {
+        background: #e6f5ff;
+        border-color: #55b7ff;
+      }
+      .choice b {
+        color: #285591;
+        background: #dfeeff;
+        border-radius: 10px;
+        min-width: 34px;
+        padding: 5px;
+        text-align: center;
+      }
+      .choice.primary,
+      .choice.primary:hover {
+        background: #164283;
+        border-color: #164283;
+        box-shadow: 0 3px #082854;
+      }
+      .choice.gold {
+        border-color: #ffcc45;
+        box-shadow: 0 3px #eda62c;
+        background: #ffd656;
+      }
+      .choice.gold b,
+      .choice.primary b {
+        background: #fff9;
+        color: #143562;
+      }
+      .tools {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 5px;
+      }
+      .tools button {
+        flex: 1;
+        font-size: 14px;
+        color: #29517e;
+      }
+      .visual {
+        padding: 13px 10px;
+        text-align: center;
+        border-radius: 16px;
+        background: #e3f7f1;
+        color: #096556;
+        font-weight: 850;
+        font-size: 19px;
+      }
+      .visual.error {
+        background: #fff1d2;
+        color: #86460a;
+      }
+      .fly {
+        display: inline-block;
+        animation: pop 0.42s ease-out both;
+        margin: 1px 4px;
+      }
+      @keyframes pop {
+        0% {
+          transform: translateY(10px) scale(0.6);
+          opacity: 0;
+        }
+        80% {
+          transform: translateY(-3px) scale(1.07);
+        }
+      }
+      @media (max-width: 780px) {
+        dialog.play {
+          margin: auto auto 3dvh;
+          padding: 18px;
+        }
+        header button {
+          font-size: 12px;
+          padding: 9px;
+        }
+        .brand {
+          font-size: 21px;
+        }
+        #tip {
+          bottom: 153px;
+        }
+        #go {
+          font-size: 15px;
+          padding: 11px 15px;
+        }
+        .story {
+          font-size: 16px;
+        }
+        .play h2 {
+          font-size: 23px;
+        }
+        .choice {
+          min-height: 45px;
+          padding: 8px 10px;
+        }
+        .play .stack {
+          gap: 9px;
+        }
+      }
+      @media (max-height: 540px) {
+        #tip {
+          display: none;
+        }
+        dialog.play {
+          margin: auto;
+        }
+        .play .stack {
+          gap: 6px;
+        }
+        .choice {
+          min-height: 40px;
+          padding: 5px 10px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fly {
+          animation: none;
+        }
+      }
+
+      #intro {
+        display: none;
+      }
+      .cinema #intro {
+        position: fixed;
+        display: flex;
+        z-index: 4;
+        inset: 0;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        text-align: center;
+        background: linear-gradient(#06193e99, transparent 37%, #10133b22 48%, #091431ed 88%);
+        color: white;
+        padding: 4vh 12px;
+        border-block: 2.6vh solid #080f21;
+      }
+      .cinema header,
+      .cinema #tip,
+      .cinema footer,
+      .cinema #stick,
+      .cinema #near {
+        visibility: hidden;
+      }
+      #logo {
+        position: absolute;
+        top: 6%;
+        font-size: clamp(48px, 9vw, 116px);
+        letter-spacing: -0.07em;
+        line-height: 1;
+        font-weight: 1000;
+        transform: rotate(-3deg);
+        text-shadow:
+          0 0.065em #b35319,
+          0 0.11em #412855,
+          0 12px 34px #2a154650;
+        -webkit-text-stroke: 1.5px #372458;
+      }
+      #logo b {
+        color: #ffd447;
+      }
+      #logo small {
+        display: block;
+        color: white;
+        letter-spacing: 0.28em;
+        font-size: clamp(10px, 1.6vw, 19px);
+        text-shadow: 0 2px 4px #231534;
+        margin-top: 17px;
+        -webkit-text-stroke: 0;
+      }
+      #intro p {
+        font-weight: bold;
+        font-size: clamp(16px, 2vw, 24px);
+        text-shadow: 0 2px 5px #070c28;
+      }
+      #intro .row {
+        justify-content: center;
+      }
+      #intro .gold {
+        font-size: 18px;
+        padding: 14px 24px;
+      }
+      #intro aside {
+        margin-top: 19px;
+        font-size: 13px;
+        max-width: 95%;
+      }
+      #intro aside b {
+        color: #ffda85;
+        letter-spacing: 2px;
+        display: block;
+        font-size: 10px;
+      }
+      #intro .primary {
+        border: 1px solid #ffffff7a;
+      }
+      #stick {
+        position: fixed;
+        z-index: 2;
+        bottom: 145px;
+        left: 4%;
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        background: #102c5188;
+        border: 2px solid #fff9;
+        touch-action: none;
+        display: grid;
+        place-items: center;
+      }
+      #stick i {
+        width: 44px;
+        height: 44px;
+        border-radius: 100%;
+        background: #fff;
+        box-shadow: 0 4px 10px #25396288;
+      }
+      #near {
+        position: fixed;
+        right: 4%;
+        bottom: 172px;
+        z-index: 2;
+      }
+      body:has(dialog[open]) :is(#stick, #near) {
+        display: none;
+      }
+      .petgrid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .petgrid button {
+        display: grid;
+        justify-items: center;
+        font-size: 15px;
+        border: 2px solid #d3e3f2;
+        padding: 6px;
+        background: #f0f7ff;
+      }
+      .petgrid button:hover {
+        background: #ffdf76;
+      }
+      .petgrid img {
+        width: 100%;
+        max-width: 96px;
+      }
+      #badge {
+        width: 42px;
+        height: 42px;
+        vertical-align: middle;
+        margin-right: 8px;
+      }
+      #profile {
+        display: flex;
+        align-items: center;
+        padding: 5px 10px;
+        max-width: 155px;
+        overflow: hidden;
+      }
+      #profile img {
+        width: 34px;
+        margin-right: 5px;
+      }
+      #tip {
+        bottom: 129px;
+      }
+      @media (max-width: 780px) {
+        #tip {
+          bottom: 149px;
+        }
+        #stick {
+          bottom: 186px;
+          width: 80px;
+          height: 80px;
+        }
+        #near {
+          bottom: 202px;
+        }
+        #intro aside {
+          font-size: 12px;
+        }
+        #logo {
+          top: 12%;
+        }
+        #profile {
+          max-width: 106px;
+        }
+        #profile img {
+          width: 28px;
+        }
+      }
+      @media (max-height: 520px) {
+        #logo {
+          top: 2%;
+          font-size: 38px;
+        }
+        #intro aside {
+          margin-top: 8px;
+          font-size: 11px;
+        }
+        #intro p {
+          display: none;
+        }
+        #intro {
+          padding: 5px;
+        }
+        #stick,
+        #near {
+          bottom: 90px;
+        }
+      }
+    </style>
+    <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+  </head>
+  <body class="cinema">
+    <a-scene
+      embedded
+      vr-mode-ui="enabled:false"
+      xr-mode-ui="enabled:false"
+      webxr="referenceSpaceType: local-floor"
+      renderer="antialias:true;colorManagement:true"
+      background="color:#83d5ff"
+    >
+      <a-entity light="type:hemisphere;color:#ffefe6;groundColor:#ffccb1;intensity:1.55"></a-entity>
+      <a-entity light="type:directional;color:#ffdfb3;intensity:2.1" position="-5 10 6"></a-entity>
+      <a-entity id="world"></a-entity>
+      <a-entity id="rig" position="0 0 6"
+        ><a-camera
+          id="cam"
+          position="0 2.2 0"
+          look-controls="enabled:false"
+          wasd-controls="enabled:false"
+          fov="57"
+        ></a-camera
+      ></a-entity>
+    </a-scene>
+    <div id="intro">
+      <div id="logo">Math<b>Quest</b><small>LA AVENTURA MATEMÁTICA</small></div>
+      <p>Una feria. Cinco puestos. Tú decides.</p>
+      <div class="row">
+        <button id="launch" class="gold" onclick="begin()">Empezar aventura ›</button
+        ><button class="primary" onclick="enterQuest()">Meta Quest VR</button
+        ><button
+          style="color: #132951"
+          onclick="
+            stopFilm();
+            choosePet(true);
+          "
+        >
+          Personajes
+        </button>
+      </div>
+      <aside><b>CREADORES</b>Alberth Pérez Mamani · Leonela Loyola Campos · Daniela Huaman Tessen</aside>
+    </div>
+    <div id="stick" aria-label="Mover personaje"><i></i></div>
+    <button class="gold" id="near" onclick="visit(nearest)">Ir a Caja</button>
+    <header>
+      <div class="brand">Math<b>Quest</b><small>FERIA ESCOLAR</small></div>
+      <button class="right" id="profile" onclick="profiles()">Jugadores</button>
+      <button aria-label="Activar o silenciar música" id="music" onclick="muteMusic()">♫</button
+      ><button onclick="teacherPanel()">Docente</button>
+      <button id="vr" onclick="enterQuest()">◉ Meta Quest VR</button>
+    </header>
+    <div id="tip">Gira la feria con el dedo o el ratón</div>
+    <footer>
+      <div id="status"></div>
+      <div id="map"></div>
+      <button class="gold" id="go" onclick="begin()">Jugar ›</button>
+    </footer>
+    <dialog id="panel">
+      <button id="close" onclick="toFair()" aria-label="Cerrar">×</button>
+      <div id="content"></div>
+    </dialog>
+    <script>
+      let immersive = false,
+        drawBoard = null,
+        screen = null,
+        mascots = [],
+        coins = [],
+        sound = true,
+        ctxSound,
+        party = 0;
+      const $ = (id) => document.getElementById(id),
+        panel = $("panel"),
+        scene = document.querySelector("a-scene");
+      const names = ["Caja", "Bebidas", "Receta", "Ofertas", "Gran final"],
+        badges = ["Cajero", "Medidor", "Chef", "Estratega", "Portavoz"];
+      let yaw = 0,
+        targets = [],
+        camera,
+        ray,
+        pointer;
+      function home() {
+        if (immersive) return;
+        if (camera) resetWalk();
+        const player = db.players[db.current];
+        yaw = player || innerWidth < 750 ? (2 - Math.min(player?.level || 0, 4)) * 0.405 : 0;
+        if (camera) camera.rotation.y = yaw;
+      }
+      function build() {
+        const T = AFRAME.THREE,
+          root = $("world").object3D;
+        camera = $("cam").object3D;
+        ray = new T.Raycaster();
+        const cube = new T.BoxGeometry(),
+          ball = new T.DodecahedronGeometry(0.5),
+          cyl = new T.CylinderGeometry(0.5, 0.5, 1, 12),
+          mats = {};
+        function shape(g, color, x, y, z, w, h, d, geo = cube) {
+          const o = new T.Mesh(
+            geo,
+            (mats[color] ??= new T.MeshStandardMaterial({ color, flatShading: true })),
+          );
+          o.scale.set(w, h, d);
+          o.position.set(x, y, z);
+          g.add(o);
+          return o;
+        }
+        const group = (x, y, z) => {
+          let g = new T.Group();
+          g.position.set(x, y, z);
+          root.add(g);
+          return g;
+        };
+        const cream = "#fff4cf",
+          wood = "#9b4b2c",
+          ink = "#183465",
+          yellow = "#ffd238";
+        function sign(g, s, x, y, z, w, h) {
+          let c = document.createElement("canvas");
+          c.width = 512;
+          c.height = 128;
+          let ctx = c.getContext("2d");
+          ctx.fillStyle = ink;
+          ctx.beginPath();
+          ctx.roundRect(0, 0, 512, 128, 32);
+          ctx.fill();
+          ctx.font = "900 76px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "white";
+          ctx.fillText(s, 256, 90, 470);
+          let tex = new T.CanvasTexture(c);
+          tex.colorSpace = T.SRGBColorSpace;
+          let o = new T.Mesh(
+            new T.PlaneGeometry(w, h),
+            new T.MeshBasicMaterial({ map: tex, transparent: true }),
+          );
+          o.position.set(x, y, z);
+          g.add(o);
+          if (y > 3) signs.push(o);
+        }
+        shape(root, "#84cf68", 0, -0.12, 0, 100, 0.2, 100);
+        shape(root, "#ffdc99", 0, 0, 5, 22, 0.04, 22, cyl);
+        for (let j = 0; j < 36; j++) {
+          let a = j * 2.4,
+            x = Math.sin(a),
+            z = Math.cos(a),
+            r = 14 + (j % 4);
+          shape(root, wood, x * r, 1, 5 + z * r, 0.45, 2, 0.45, cyl);
+          shape(
+            root,
+            ["#36aa70", "#8ecf41", "#50bf65"][j % 3],
+            x * r,
+            2.6 + (j % 3) * 0.4,
+            5 + z * r,
+            3,
+            4,
+            3,
+            ball,
+          );
+          shape(root, "#96729b", x * 27, -1, 5 + z * 27, 13, 12 + (j % 5), 12, ball);
+          if (j % 6 === 0)
+            for (let k = -1; k < 2; k++)
+              shape(root, "#ffffff", x * 20 + k * 1.7, 7 + (j % 5), 5 + z * 20, 4, k ? 1.4 : 2.7, 3, ball);
+        }
+        for (let i = 0; i < 5; i++) {
+          let a = (i - 2) * 0.405,
+            g = group(10 * Math.sin(a), 0, 6 - 10 * Math.cos(a));
+          g.rotation.y = -a;
+          let color = ["#f45454", "#06ad99", "#f99b1d", "#8a61dc", "#ee498a"][i];
+          let put = (...args) => shape(g, ...args);
+          put("#eab975", 0, 0.03, 0.3, 3.85, 0.06, 2.8);
+          put(color, 0, 0.62, 0.48, 3.25, 1.1, 0.95);
+          put(wood, 0, 1.21, 0.48, 3.5, 0.13, 1.13);
+          put(cream, 0, 0.28, 0.97, 3.24, 0.12, 0.04);
+          for (let x of [-1.48, 1.48]) put(wood, x, 1.6, 0, 0.14, 3, 0.14);
+          for (let j = -4; j <= 4; j++) {
+            let col = j % 2 ? cream : color;
+            put(col, j * 0.4, 3, 0, 0.405, 0.14, 2.2).rotation.x = 0.24;
+            put(col, j * 0.4, 2.63, 1.05, 0.405, 0.35, 0.12);
+            put(col, j * 0.4, 2.47, 1.05, 0.4, 0.32, 0.13, ball);
+          }
+          sign(g, i + 1 + "  " + names[i], 0, 3.52, 0.15, 2.85, 0.71);
+          for (let k = -1; k <= 1; k += 2) {
+            put(cream, k * 0.98, 1.53, 0.48, 0.48, 0.5, 0.45, cyl);
+            put(color, k * 0.98, 1.86, 0.48, 0.55, 0.43, 0.5, ball);
+            put("#409549", k * 0.98, 2.1, 0.48, 0.26, 0.13, 0.15, ball);
+          }
+          if (i === 0) {
+            put(ink, 0, 1.56, 0.48, 0.96, 0.53, 0.54);
+            put("#88f4bb", 0, 1.63, 0.77, 0.69, 0.23, 0.04);
+          }
+          if (i === 1)
+            for (let k = -1; k <= 1; k++) {
+              put("#ffd842", k * 0.36, 1.52, 0.5, 0.31, 0.49, 0.31, cyl);
+              put("#ff4949", k * 0.36, 1.91, 0.5, 0.04, 0.38, 0.04, cyl).rotation.z = 0.2;
+            }
+          if (i === 2) {
+            put("#bd6632", 0, 1.54, 0.5, 1, 0.55, 0.9, cyl);
+            put(cream, 0, 1.84, 0.5, 1.06, 0.16, 0.94, cyl);
+            put("#f13c47", 0, 2, 0.5, 0.28, 0.28, 0.28, ball);
+          }
+          if (i === 3) sign(g, "−20 %", 0, 1.65, 0.62, 1.26, 0.49);
+          if (i === 4) {
+            put(yellow, 0, 1.67, 0.5, 0.18, 0.7, 0.18, cyl);
+            put(yellow, 0, 1.98, 0.5, 0.85, 0.71, 0.85, ball);
+            put(ink, 0, 1.35, 0.5, 0.72, 0.14, 0.5);
+          }
+          for (let j = 0; j < 4; j++) put(cream, 0, 0.06, 2 + j * 1.42, 1.12 - j * 0.16, 0.04, 0.75, cyl);
+          // Un guía en cada puesto. Las monedas indican las misiones superadas.
+          const fox = new T.Group();
+          g.add(fox);
+          fox.position.set(-1.27, 0.06, 1.89);
+          mascots.push(fox);
+          const fur = ["#fb7933", "#d68549", "#fd8832", "#ab785f", "#f97a31"][i];
+          const pet = (c, x, y, z, w, h, d, geo = ball) => shape(fox, c, x, y, z, w, h, d, geo);
+          pet(color, 0, 0.55, 0, 0.68, 0.82, 0.55);
+          pet(cream, 0, 0.52, 0.22, 0.43, 0.52, 0.17);
+          for (let n of [-1, 1]) {
+            pet(ink, 0.19 * n, 0.12, 0.09, 0.32, 0.25, 0.4);
+            pet(fur, 0.38 * n, 0.63, 0, 0.22, 0.48, 0.3).rotation.z = n * 0.42;
+            pet(fur, 0.29 * n, 1.49, 0, 0.41, 0.64, 0.39, new T.ConeGeometry(0.5, 1, 5)).rotation.z =
+              -n * 0.2;
+          }
+          pet(fur, 0, 1.12, 0, 1.04, 0.92, 0.86);
+          for (let n of [-1, 1]) {
+            pet(cream, n * 0.16, 1, 0.325, 0.49, 0.32, 0.22);
+            pet(ink, n * 0.197, 1.23, 0.37, 0.115, 0.15, 0.1);
+            pet("#ffffff", n * 0.197 + 0.018, 1.26, 0.417, 0.035, 0.045, 0.03);
+          }
+          pet(ink, 0, 1.05, 0.445, 0.14, 0.105, 0.09);
+          pet(yellow, 0, 0.75, 0.3, 0.17, 0.17, 0.07);
+          const c = put(yellow, 0, 0.73, 1.02, 0.58, 0.1, 0.58, cyl);
+          c.rotation.x = Math.PI / 2;
+          c.visible = false;
+          coins.push(c);
+          put(ink, 0, 0.055, 2.02, 0.12, 0.02, 0.12, cyl);
+
+          let hitArea = new T.Mesh(cube, new T.MeshBasicMaterial({ visible: false }));
+          hitArea.position.set(0, 1.85, 0.45);
+          hitArea.scale.set(3.6, 3.7, 1.5);
+          g.add(hitArea);
+          g.traverse((o) => {
+            if (o.isMesh) {
+              o.userData.level = i;
+              targets.push(o);
+            }
+          });
+        }
+        for (let j = -15; j <= 15; j++) {
+          let x = j * 0.5,
+            y = 4.08 + x * x * 0.023;
+          shape(
+            root,
+            [yellow, "#ff5668", "#19b698", cream][(j + 16) % 4],
+            x,
+            y,
+            0,
+            0.43,
+            0.54,
+            0.06,
+            new T.ConeGeometry(0.5, 1, 3),
+          ).rotation.z = Math.PI;
+          shape(root, wood, x, y + 0.27, 0, 0.54, 0.025, 0.04).rotation.z = x * 0.046;
+        }
+        prepareWorld(T, root);
+        const canvas = scene.canvas;
+        canvas.onpointerdown = (e) => {
+          if (immersive) return;
+          pointer = [e.clientX, e.clientY, yaw];
+          canvas.setPointerCapture(e.pointerId);
+        };
+        canvas.onpointermove = (e) => {
+          if (pointer) camera.rotation.y = yaw = pointer[2] + (e.clientX - pointer[0]) * 0.005;
+        };
+        canvas.onpointercancel = () => (pointer = null);
+        canvas.onpointerup = (e) => {
+          if (!pointer) return;
+          let tap = Math.hypot(e.clientX - pointer[0], e.clientY - pointer[1]) < 9;
+          pointer = null;
+          if (!tap) return;
+          ray.setFromCamera(
+            { x: (2 * e.clientX) / innerWidth - 1, y: 1 - (2 * e.clientY) / innerHeight },
+            scene.camera,
+          );
+          let hit = ray.intersectObjects(targets, false)[0];
+          if (hit) visit(hit.object.userData.level);
+        };
+      }
+      function startScene() {
+        build();
+        home();
+        setupXR();
+        render();
+      }
+      if (window.AFRAME) {
+        if (scene.hasLoaded) setTimeout(startScene, 0);
+        else scene.addEventListener("loaded", () => setTimeout(startScene, 0));
+      } else $("tip").textContent = "Vista sin 3D · Usa los números para jugar";
+      const avatars = ["🦊", "🐼", "🐯", "🐸", "🐨", "🐵"],
+        key = "mq-feria-v1";
+      let db = { players: [], current: 0 },
+        p,
+        avatar = 0;
+      try {
+        db = JSON.parse(localStorage.getItem(key)) || db;
+      } catch {}
+      p = db.players[db.current];
+      const esc = (v) =>
+        String(v)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      const btn = (text, action, cl = "") => `<button class="${cl}" onclick="${action}">${text}</button>`;
+      function show(tag, title, body) {
+        $("content").innerHTML =
+          `<div class="tag">${tag}</div><h2>${title}</h2><div class="stack">${body}</div>`;
+        if (!panel.open) panel.showModal();
+        panel.scrollTop = 0;
+        keys = {};
+        walking = false;
+      }
+      function save() {
+        try {
+          localStorage.setItem(key, JSON.stringify(db));
+        } catch {
+          $("tip").textContent = "Almacenamiento lleno o bloqueado · Exporta tu avance";
+        }
+        render();
+      }
+      const exams = {
+        pre: [
+          "La caja tiene S/ 64. Pagas S/ 19. ¿Qué saldo queda?",
+          "Usas 3/4 de un litro. ¿Cuántos litros son en decimal?",
+          "Con 2 limones preparas 4 vasos. ¿Cuántos limones necesitas para 14 vasos?",
+          "Un cartel cuesta S/ 60. Si descuentan el 15 %, ¿cuánto pagas?",
+        ],
+        post: [
+          "La caja tiene S/ 73. Pagas S/ 28. ¿Qué saldo queda?",
+          "Usas 3/5 de un litro. ¿Cuántos litros son en decimal?",
+          "Con 3 naranjas preparas 6 vasos. ¿Cuántas necesitas para 16 vasos?",
+          "Una mesa cuesta S/ 80. Si descuentan el 15 %, ¿cuánto pagas?",
+        ],
+      };
+      const labels = ["Operación", "Cálculo", "Explicación"];
+      const missions = [
+        [
+          [
+            "Tienes S/ 50 y gastas S/ 12 en ingredientes. ¿Qué saldo queda?",
+            ["S/ 62", "S/ 38", "S/ 42"],
+            1,
+            "Una compra es una salida de dinero.",
+            "Caja inicial S/ 50 → salida de S/ 12 ↓. Retrocede 12 desde 50.",
+            "50 − 12 = 38. El gasto reduce la caja.",
+          ],
+          [
+            "¿Por qué registras −12?",
+            ["Porque el saldo es negativo", "Porque es una venta", "Porque el dinero sale de la caja"],
+            2,
+            "Piensa en quién recibe el dinero.",
+            "El vendedor recibe tu pago. Tu equipo entrega dinero.",
+            "El signo depende del sentido del movimiento.",
+          ],
+          [
+            "Reto extra · Entran S/ 17 por ventas y devuelves S/ 5. Partías de S/ 38. ¿Saldo?",
+            ["S/ 50", "S/ 60", "S/ 26"],
+            0,
+            "Identifica una entrada y una salida.",
+            "Suma la venta al saldo y luego resta la devolución.",
+            "38 + 17 − 5 = 50 soles.",
+          ],
+        ],
+        [],
+        [
+          [
+            "Una jarra para 8 vasos lleva 6 limones. ¿Cuántos necesitas para 24 vasos?",
+            ["12", "18", "22"],
+            1,
+            "¿Cuántas veces cabe 8 en 24?",
+            "Dos jarras dan 16 vasos. Falta una jarra de 8.",
+            "24 ÷ 8 = 3 jarras. 3 × 6 = 18 limones.",
+          ],
+          [
+            "Reto extra · Con la misma receta, ¿cuántos limones necesitas para 36 vasos?",
+            ["24", "30", "27"],
+            2,
+            "Calcula primero la cantidad por vaso.",
+            "Para 4 vasos necesitas 3 limones. Forma grupos de 4.",
+            "36 × 6/8 = 27 limones.",
+          ],
+        ],
+        [
+          [
+            "Un paquete de S/ 40 tiene 25 % de descuento. ¿Cuánto pagas?",
+            ["S/ 30", "S/ 10", "S/ 35"],
+            0,
+            "25 % es un cuarto del precio.",
+            "Distingue el ahorro del precio que pagas.",
+            "Ahorras S/ 10 y pagas S/ 30.",
+          ],
+          [
+            "Reto extra · Si compras dos paquetes con esa oferta, ¿cuánto ahorras en total?",
+            ["S/ 60", "S/ 20", "S/ 10"],
+            1,
+            "Compara el total habitual con el rebajado.",
+            "Calcula el ahorro por cada uno de los dos paquetes.",
+            "80 − 60 = 20 soles de ahorro.",
+          ],
+        ],
+        [
+          [
+            "Truco de feria · Rebaja 20 % a S/ 100 y después aplica 20 % de recargo. Anticipa el precio final.",
+            ["S/ 100", "S/ 104", "S/ 96"],
+            2,
+            "El recargo se aplica al precio ya rebajado.",
+            "Tras el descuento quedan S/ 80. Calcula la quinta parte de 80.",
+            "100 − 20 = 80. Luego 80 + 16 = 96. Las bases son distintas.",
+          ],
+        ],
+      ];
+      const routes = [
+        [
+          "24 vasos de ¼ L. ¿Cuántos litros necesitas?",
+          ["4 L", "6 L", "12 L"],
+          1,
+          "Agrupa los vasos de cuatro en cuatro.",
+          "Cuatro cuartos hacen un litro. Divide 24 entre 4.",
+          "24 × ¼ = 6 litros.",
+        ],
+        [
+          "Cada vaso tiene 250 mL. ¿Cuánto suman 24 vasos en litros?",
+          ["0,6 L", "60 L", "6 L"],
+          2,
+          "1000 mL equivalen a 1 L.",
+          "250 mL son 0,25 L. Multiplica por 24.",
+          "24 × 0,25 = 6 litros.",
+        ],
+      ];
+      function log(text) {
+        p.log.push({ level: p.level + 1, step: p.step + 1, text });
+        save();
+      }
+      function score(q, k, c) {
+        let a = q[k].flatMap((r) => (c === undefined ? r.scores : [r.scores[c]]));
+        return q[k].length === 4 && !a.includes(null) ? a.reduce((x, y) => x + y, 0) : "—";
+      }
+      function report(q) {
+        return (
+          "<table><tr><th>Criterio</th><th>Inicial</th><th>Final</th><th>Cambio</th></tr>" +
+          [0, 1, 2, undefined]
+            .map((c) => {
+              let a = score(q, "pre", c),
+                b = score(q, "post", c);
+              return (
+                "<tr><td>" +
+                (labels[c] || "Total /24") +
+                "</td><td>" +
+                a +
+                "</td><td>" +
+                b +
+                "</td><td>" +
+                (Number.isFinite(b - a) ? b - a : "—") +
+                "</td></tr>"
+              );
+            })
+            .join("") +
+          "</table><small>— Pendiente de completar o calificar.</small>"
+        );
+      }
+      function teacher() {
+        let all = db.players.filter((q) => !q.practice),
+          n = all.length,
+          passed = all.filter((q) => score(q, "post") >= 18).length,
+          graded = all.filter((q) => score(q, "post") !== "—").length;
+        show(
+          "PANEL DOCENTE · LOCAL",
+          "Progreso de la clase",
+          `<div class="box">Meta · 80 % con 18/24 o más<br>Logrado por ${passed} de ${n} estudiantes ${n ? "(" + Math.round((1000 * passed) / n) / 10 + " %)" : ""}.<br>${n - graded} pendientes de evaluación final. ${n && graded === n ? (passed / n >= 0.8 ? "Meta alcanzada." : "Meta pendiente.") : ""}</div><small>Sem. 1 · Diagnóstico. Sem. 2 a 6 · Una misión semanal. Sem. 7 · Evaluación final. Toca un alias para revisar. Cada elección correcta recibe 2 puntos y una incorrecta 0. Puedes asignar 1 al escuchar una justificación parcial. Las prácticas se excluyen.</small>` +
+            all
+              .map((q, i) =>
+                btn(
+                  esc(q.team) +
+                    " · " +
+                    esc(q.alias) +
+                    " · " +
+                    q.level +
+                    "/5 · " +
+                    score(q, "pre") +
+                    " → " +
+                    score(q, "post"),
+                  "review(" + db.players.indexOf(q) + ")",
+                ),
+              )
+              .join("") +
+            btn("Guardar registros de clase", "download(db.players.filter(q=>!q.practice))") +
+            '<label>Reunir registros de otros dispositivos<input type="file" accept=".json" multiple onchange="mergeFiles(this.files)"></label><small>Importa solo archivos de confianza. Cada registro se identifica por partida. Conserva el JSON en privado.</small>',
+        );
+      }
+      function review(i) {
+        let q = db.players[i];
+        show(
+          "RÚBRICA · " + esc(q.team),
+          esc(q.alias),
+          btn("‹ Clase", "teacher()") +
+            '<div id="report">' +
+            report(q) +
+            '</div><div class="box">0 · Ausente o incorrecto. 1 · Parcial, con un error o sin justificar del todo. 2 · Operación pertinente, cálculo correcto o explicación completa, según el criterio.</div>' +
+            ["pre", "post"]
+              .map(
+                (k, t) =>
+                  "<h3>" +
+                  (t ? "Final" : "Inicial") +
+                  "</h3>" +
+                  q[k]
+                    .map(
+                      (r, j) =>
+                        `<details><summary>${j + 1}. ${exams[k][j]}</summary><small>Referencia · ${
+                          [
+                            ["45 soles", "0,75 L", "7 limones", "51 soles"],
+                            ["45 soles", "0,6 L", "8 naranjas", "68 soles"],
+                          ][t][j]
+                        }</small>` +
+                        labels
+                          .map(
+                            (s, c) =>
+                              `<label>${s} · ${esc(r.answers[c])}<select onchange="grade(${i},'${k}',${j},${c},this.value)">${[null, 0, 1, 2].map((v) => `<option value="${v ?? ""}" ${v === r.scores[c] ? "selected" : ""}>${v ?? "Sin calificar"}</option>`).join("")}</select></label>`,
+                          )
+                          .join("") +
+                        "</details>",
+                    )
+                    .join(""),
+              )
+              .join("") +
+            "<h3>Bitácora</h3>" +
+            q.log.filter((l) => l.text.startsWith("Pista")).length +
+            " pistas · " +
+            q.log.filter((l) => l.text.startsWith("Intento")).length +
+            " errores" +
+            q.log
+              .map((l) => '<div class="box">' + l.level + "." + l.step + " · " + esc(l.text) + "</div>")
+              .join("") +
+            btn("Descargar registro", "download([db.players[" + i + "]])"),
+        );
+      }
+      function grade(i, k, j, c, v) {
+        let q = db.players[i];
+        q[k][j].scores[c] = v === "" ? null : Number(v);
+        save();
+        $("report").innerHTML = report(q);
+      }
+      function download(data) {
+        let a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+        a.download = "MathQuest-" + Date.now() + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+      async function mergeFiles(files) {
+        for (let f of files)
+          try {
+            let data = JSON.parse(await f.text());
+            if (
+              !Array.isArray(data) ||
+              !data.every(
+                (q) =>
+                  typeof q.id === "string" &&
+                  typeof q.alias === "string" &&
+                  typeof q.team === "string" &&
+                  Number.isInteger(q.avatar) &&
+                  avatars[q.avatar] &&
+                  [0, 1, 2, 3, 4, 5].includes(q.level) &&
+                  Number.isInteger(q.step) &&
+                  q.step >= 0 &&
+                  q.step <= 8 &&
+                  [0, 1].includes(q.route) &&
+                  Array.isArray(q.solutions) &&
+                  q.solutions.every((s) => typeof s.text === "string") &&
+                  Array.isArray(q.log) &&
+                  q.log.every(
+                    (l) =>
+                      Number.isInteger(l.level) && Number.isInteger(l.step) && typeof l.text === "string",
+                  ) &&
+                  [q.pre, q.post].every(
+                    (a) =>
+                      Array.isArray(a) &&
+                      a.length <= 4 &&
+                      a.every(
+                        (r) =>
+                          Array.isArray(r.answers) &&
+                          r.answers.length === 3 &&
+                          r.answers.every((s) => typeof s === "string") &&
+                          Array.isArray(r.scores) &&
+                          r.scores.length === 3 &&
+                          r.scores.every((s) => [null, 0, 1, 2].includes(s)),
+                      ),
+                  ),
+              )
+            )
+              throw Error();
+            for (let q of data) {
+              let i = db.players.findIndex((r) => r.id === q.id);
+              if (i < 0) db.players.push(q);
+              else if (
+                confirm(
+                  "¿Actualizar la partida de " +
+                    q.alias +
+                    "? Se conservarán las notas locales para respuestas idénticas.",
+                )
+              ) {
+                for (let k of ["pre", "post"])
+                  q[k].forEach((r, j) => {
+                    let old = db.players[i][k][j];
+                    if (old && JSON.stringify(old.answers) === JSON.stringify(r.answers))
+                      r.scores = r.scores.map((s, c) => old.scores[c] ?? s);
+                  });
+                db.players[i] = q;
+              }
+            }
+          } catch {
+            alert("Archivo inválido: " + f.name);
+          }
+        p = db.players[db.current];
+        save();
+        teacher();
+      }
+      const colors = ["#ff8435", "#faf7ef", "#ffb528", "#75d659", "#adbaca", "#a86747"];
+      function portrait(i) {
+        let c = document.createElement("canvas");
+        c.width = c.height = 256;
+        let g = c.getContext("2d"),
+          dark = "#222142",
+          fur = colors[i];
+        function oval(x, y, w, h, color, r = 0) {
+          g.fillStyle = color;
+          g.beginPath();
+          g.ellipse(x, y, w, h, r, 0, 7);
+          g.fill();
+        }
+        function tri(x, y, color) {
+          g.fillStyle = color;
+          g.beginPath();
+          g.moveTo(x - 44, y + 70);
+          g.lineTo(x, y);
+          g.lineTo(x + 44, y + 70);
+          g.fill();
+        }
+        for (let n of [-1, 1]) {
+          let x = 128 + 71 * n;
+          if (i === 0) {
+            tri(x, 12, fur);
+            tri(x, 32, "#ffbe94");
+          } else {
+            oval(x, 75, 42, 46, i === 1 ? dark : fur);
+            oval(x, 75, 26, 28, i === 1 ? dark : i === 3 ? fur : "#f7bcaa");
+          }
+        }
+        oval(128, 137, 107, 95, fur);
+        if (i === 5) for (let n of [-1, 1]) oval(128 + 36 * n, 137, 52, 56, "#ffe0aa");
+        if (i === 2) for (let n of [-1, 0, 1]) oval(128 + 27 * n, 64, 9, 22, dark, n * 0.2);
+        oval(128, 177, 70, 39, i === 3 ? "#ccf794" : "#fff1db");
+        for (let n of [-1, 1]) {
+          let x = 128 + n * 44,
+            y = i === 3 ? 97 : 129;
+          if (i === 1) oval(x, y, 30, 37, dark, n * 0.5);
+          oval(x, y, 16, 21, i === 1 ? "#40384d" : dark);
+          oval(x + 4, y - 7, 6, 7, "white");
+          oval(x + n * 26, 162, 13, 7, "#ff998d");
+        }
+        if (i !== 3) oval(128, 157, 17, i === 4 ? 25 : 11, dark);
+        g.strokeStyle = dark;
+        g.lineWidth = 7;
+        g.lineCap = "round";
+        g.beginPath();
+        g.arc(128, 165, 26, 0.5, Math.PI - 0.5);
+        g.stroke();
+        return c;
+      }
+      const drawings = colors.map((_, i) => portrait(i)),
+        faces = drawings.map((c) => c.toDataURL());
+      let signs = [],
+        hero,
+        head,
+        skull,
+        arms = [],
+        legs = [],
+        balloons = [],
+        particles = [],
+        nearest = 0,
+        moveX = 0,
+        moveZ = 0,
+        keys = {},
+        lastTime = 0,
+        walking = false;
+      function selectPet(i) {
+        avatar = i;
+        if (selectedMode) createPlayer();
+        else joinTeam();
+      }
+      function tour() {
+        if (immersive)
+          return card(
+            "LA FERIA",
+            "Busca la caja roja",
+            "Apunta al puesto rojo y pulsa el gatillo. Pulsa el botón de agarre para volver al menú.",
+            [choice("Explorar la feria", exploreVR), choice("Abrir la caja", next)],
+          );
+        card(
+          "¡HOLA, " + p.alias + "!",
+          "Busca el puesto rojo",
+          "Mueve a tu personaje con la palanca o las teclas W A S D. Toca un puesto o su número para entrar.",
+          [choice("Explorar la feria", toFair, "gold"), choice("Jugar en Caja", next)],
+        );
+      }
+      function dress() {
+        if (!hero) return;
+        let i = p?.avatar ?? 0;
+        if (head.userData.pet !== i) {
+          head.userData.pet = i;
+          skull.material.color.set(colors[i]);
+          head.material.map.image = drawings[i];
+          head.material.map.needsUpdate = true;
+          arms.forEach((o) => o.material.color.set(colors[i]));
+        }
+      }
+      function resetWalk() {
+        if (!hero) return;
+        $("rig").object3D.position.set(0, 0, 6);
+        walking = false;
+        moveX = moveZ = 0;
+        keys = {};
+        hero.rotation.y = 0;
+      }
+      function prepareWorld(T, root) {
+        const sky = new T.Mesh(
+          new T.SphereGeometry(72, 40, 28),
+          new T.ShaderMaterial({
+            side: T.BackSide,
+            depthWrite: false,
+            vertexShader:
+              "varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+            fragmentShader: `varying vec3 v;
+ void main(){
+ vec3 d=normalize(v);float h=max(d.y,0.);
+ vec3 c=mix(vec3(1.,.54,.22),vec3(.89,.25,.24),smoothstep(.03,.32,h));
+ c=mix(c,vec3(.12,.085,.36),smoothstep(.22,.64,h));
+ float r=distance(d,normalize(vec3(-.47,.32,-1.)));
+ c+=vec3(1.,.58,.21)*(.047/(r+.03)+1.-smoothstep(.07,.075,r));
+ gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+ }`,
+          }),
+        );
+        root.add(sky);
+        const sphere = new T.SphereGeometry(0.5, 14, 10);
+        function blob(g, x, y, z, w, h, d, color, geo = sphere) {
+          let o = new T.Mesh(geo, new T.MeshStandardMaterial({ color }));
+          o.position.set(x, y, z);
+          o.scale.set(w, h, d);
+          g.add(o);
+          return o;
+        }
+        for (let i = 0; i < 8; i++) {
+          let g = new T.Group();
+          root.add(g);
+          g.position.set((i - 4) * 4, 6 + (i % 3), -9 - (i % 2) * 6);
+          balloons.push(g);
+          blob(g, 0, 0, 0, 1.45, 1.85, 1.45, ["#ff565a", "#ffd94b", "#34cdd5"][i % 3]);
+          blob(g, 0, -1.31, 0, 0.54, 0.44, 0.54, "#9d5431", new T.BoxGeometry());
+          for (let n of [-1, 1]) blob(g, n * 0.19, -0.94, 0, 0.025, 0.64, 0.025, "#6c4023");
+        }
+        for (let n = -15; n <= 15; n++) {
+          let o = blob(root, n * 0.5, 3.65 + n * n * 0.006, 0, 0.11, 0.15, 0.11, "#ffdd8c");
+          o.material.emissive.set("#ffc245");
+        }
+        hero = new T.Group();
+        scene.object3D.add(hero);
+        let tex = new T.CanvasTexture(drawings[0]);
+        tex.colorSpace = T.SRGBColorSpace;
+        head = new T.Mesh(
+          new T.PlaneGeometry(1, 1),
+          new T.MeshBasicMaterial({ map: tex, transparent: true, side: T.FrontSide, alphaTest: 0.08 }),
+        );
+        head.position.set(0, 1.14, 0.24);
+        hero.add(head);
+        skull = blob(hero, 0, 1.14, -0.02, 0.76, 0.67, 0.51, colors[0]);
+        for (let side of [-1, 1]) {
+          let ear = blob(hero, side * 0.26, 1.4, -0.04, 0.26, 0.26, 0.2, colors[0]);
+          ear.material = skull.material;
+        }
+        blob(hero, 0, 0.57, 0, 0.64, 0.76, 0.47, "#2456ad");
+        blob(hero, 0, 0.77, 0, 0.68, 0.16, 0.57, "#ffc03f");
+        blob(hero, 0, 0.57, -0.25, 0.5, 0.54, 0.22, "#bf6237");
+        for (let n of [-1, 1]) {
+          arms.push(blob(hero, n * 0.35, 0.58, 0, 0.19, 0.48, 0.21, colors[0]));
+          legs.push(blob(hero, n * 0.17, 0.2, 0, 0.25, 0.39, 0.32, "#272248"));
+        }
+        let shadow = blob(hero, 0, 0.044, 0, 1.15, 0.015, 0.68, "#683e55");
+        shadow.material.transparent = true;
+        shadow.material.opacity = 0.28;
+        for (let i = 0; i < 65; i++) {
+          let o = blob(
+            hero,
+            0,
+            0,
+            0,
+            0.06,
+            0.115,
+            0.025,
+            ["#ffc23f", "#ff5963", "#17bbce"][i % 3],
+            new T.BoxGeometry(),
+          );
+          particles.push(o);
+        }
+        dress();
+        openTime = performance.now();
+      }
+      function travel(now) {
+        let dt = Math.min(0.04, (now - lastTime) / 1000);
+        lastTime = now;
+        if (!hero) return;
+        signs.forEach((o) => (o.visible = !cinema));
+        const t = now * 0.001,
+          rig = $("rig").object3D;
+        mascots.forEach((o, i) => (o.position.y = 0.1 + (reduce ? 0 : Math.sin(t * 3 + i) * 0.048)));
+        balloons.forEach((o, i) => (o.position.y = 6 + (i % 3) + (reduce ? 0 : Math.sin(t + i) * 0.35)));
+        hero.visible = !immersive;
+        if (immersive) {
+          xrFrame();
+          return;
+        }
+        if (cinema) {
+          let u = reduce ? 1 : Math.min(1, (now - openTime) / 5400),
+            e = 1 - Math.pow(1 - u, 3);
+          camera.position.set(0, 1.93 + (1 - e) * 1.6, (1 - e) * 3.4);
+          camera.rotation.order = "YXZ";
+          camera.rotation.x = -0.14 - 0.08 * (1 - e);
+          camera.rotation.y = yaw = 0.42 * (1 - e);
+        } else if (!panel.open) {
+          let x = moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0),
+            z = moveZ + (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
+          walking = Math.hypot(x, z) > 0.08;
+          if (walking) {
+            let step = (dt * 3) / Math.max(1, Math.hypot(x, z));
+            rig.position.x += (Math.cos(yaw) * x - Math.sin(yaw) * z) * step;
+            rig.position.z -= (Math.cos(yaw) * z + Math.sin(yaw) * x) * step;
+            let r = Math.hypot(rig.position.x, rig.position.z - 6);
+            if (r > 4.7) {
+              rig.position.x *= 4.7 / r;
+              rig.position.z = 6 + ((rig.position.z - 6) * 4.7) / r;
+            }
+          }
+        }
+        let dist = cinema ? 4.8 : 4.12;
+        hero.position.set(rig.position.x - Math.sin(yaw) * dist, 0, rig.position.z - Math.cos(yaw) * dist);
+        hero.rotation.y = yaw;
+        if (!panel.open && walking) {
+          let side = moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0),
+            fw = moveZ + (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
+          hero.rotation.y += Math.atan2(side, -fw);
+        }
+        hero.scale.setScalar(cinema ? 0.95 : 0.94);
+        head.position.y = 1.14 + (reduce ? 0 : Math.sin(t * (walking ? 14 : 3)) * (walking ? 0.065 : 0.027));
+        for (let i = 0; i < 2; i++) {
+          arms[i].rotation.x = walking ? Math.sin(t * 12 + i * Math.PI) : 0;
+          legs[i].position.z = walking ? Math.sin(t * 12 + i * Math.PI) * 0.14 : 0;
+        }
+        if (!panel.open && !cinema) {
+          let best = Infinity;
+          names.forEach((_, i) => {
+            let a = (i - 2) * 0.405,
+              d = Math.hypot(10 * Math.sin(a) - hero.position.x, 6 - 10 * Math.cos(a) - hero.position.z);
+            if (d < best) {
+              nearest = i;
+              best = d;
+            }
+          });
+          let label = "Ir a " + names[nearest];
+          if ($("near").textContent !== label) $("near").textContent = label;
+        }
+        particles.forEach((o, i) => {
+          o.visible = now < party && !reduce;
+          if (o.visible) {
+            o.position.set(
+              Math.sin(i * 43) * 2.5,
+              ((party - now) * 0.002 + i * 0.79) % 4.5,
+              Math.cos(i * 71),
+            );
+            o.rotation.z = i + t * 6;
+          }
+        });
+      }
+      const stick = $("stick");
+      function moveStick(e) {
+        let r = stick.getBoundingClientRect(),
+          x = e.clientX - r.left - r.width / 2,
+          y = e.clientY - r.top - r.height / 2,
+          d = Math.max(24, Math.hypot(x, y));
+        moveX = x / d;
+        moveZ = -y / d;
+        stick.firstChild.style.transform = "translate(" + moveX * 23 + "px," + -moveZ * 23 + "px)";
+      }
+      stick.onpointerdown = (e) => {
+        stick.setPointerCapture(e.pointerId);
+        moveStick(e);
+      };
+      stick.onpointermove = (e) => {
+        if (stick.hasPointerCapture(e.pointerId)) moveStick(e);
+      };
+      stick.onlostpointercapture = () => {
+        moveX = moveZ = 0;
+        stick.firstChild.style.transform = "";
+      };
+      window.addEventListener("keydown", (e) => {
+        if (!panel.open && !cinema) keys[e.key.toLowerCase()] = true;
+      });
+      window.addEventListener("keyup", (e) => delete keys[e.key.toLowerCase()]);
+      window.addEventListener("blur", () => (keys = {}));
+      if (window.AFRAME)
+        AFRAME.registerComponent("fair-tick", {
+          tick() {
+            travel(performance.now());
+          },
+        });
+
+      let musicTimer;
+      function soundtrack() {
+        if (musicTimer || !sound) return;
+        const phrase = [
+          261.63, 392, 493.88, 587.33, 523.25, 392, 329.63, 392, 220, 329.63, 440, 523.25, 493.88, 440, 392,
+          329.63,
+        ];
+        let beat = 0;
+        musicTimer = setInterval(() => {
+          if (!document.hidden && sound && !panel.open && !immersive && !cinema) {
+            let f = phrase[beat++ % phrase.length];
+            tone([f / 2, f], 0.19);
+          }
+        }, 590);
+      }
+      function muteMusic() {
+        sound = !sound;
+        $("music").textContent = sound ? "♫" : "♫ ×";
+        if (sound) soundtrack();
+      }
+      const creators = "Alberth Pérez Mamani · Leonela Loyola Campos · Daniela Huaman Tessen";
+      const animal = ["Zorro", "Panda", "Tigre", "Rana", "Koala", "Mono"];
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let lastAction = 0,
+        openTime = 0,
+        cinema = true,
+        focus = 2,
+        selectedMode = false;
+      function tone(notes, delay = 0.11) {
+        if (!sound || !window.AudioContext) return;
+        ctxSound ??= new AudioContext();
+        ctxSound.resume().catch(() => {});
+        notes.forEach((hz, i) => {
+          let o = ctxSound.createOscillator(),
+            a = ctxSound.createGain(),
+            t = ctxSound.currentTime + i * delay;
+          o.type = "sine";
+          o.frequency.value = hz;
+          a.gain.setValueAtTime(0.001, t);
+          a.gain.exponentialRampToValueAtTime(0.065, t + 0.025);
+          a.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+          o.connect(a).connect(ctxSound.destination);
+          o.start(t);
+          o.stop(t + 0.42);
+        });
+      }
+      const choice = (label, run, style = "") => ({ label, run, style });
+      function card(tag, title, text, choices, visual = "", tools = [], error = false) {
+        screen = { tag, title, text, choices, visual, tools, error };
+        if (immersive) {
+          drawBoard?.();
+          return;
+        }
+        if (title === "Elige a tu personaje") {
+          panel.classList.add("play");
+          show(
+            tag,
+            title,
+            '<div class="story">Toca un personaje para jugar.</div><div class="petgrid">' +
+              animal
+                .map(
+                  (v, i) =>
+                    '<button onclick="selectPet(' +
+                    i +
+                    ')"><img src="' +
+                    faces[i] +
+                    '" alt="">' +
+                    v +
+                    "</button>",
+                )
+                .join("") +
+              "</div>" +
+              btn("Volver", "modes()"),
+          );
+          return;
+        }
+        panel.classList.add("play");
+        const options = choices
+          .map(
+            (o, j) =>
+              `<button class="choice ${o.style}" onclick="activate(${j})"><b>${choices.length > 1 ? "ABCDEF"[j] : "›"}</b><span>${esc(o.label)}</span></button>`,
+          )
+          .join("");
+        show(
+          (p ? '<img id="badge" src="' + faces[p.avatar] + '" alt="' + animal[p.avatar] + '">' : "") +
+            esc(tag),
+          esc(title),
+          `<div class="story">${esc(text)}</div>` +
+            (visual
+              ? `<div class="visual ${error ? "error" : ""}" role="status"><span class="fly">${esc(visual)}</span></div>`
+              : "") +
+            options +
+            '<div class="tools">' +
+            tools.map((o, j) => btn(esc(o.label), "activate(" + (choices.length + j) + ")")).join("") +
+            "</div>",
+        );
+      }
+      function activate(j) {
+        let item = [...screen.choices, ...screen.tools][j];
+        if (item) {
+          tone([392]);
+          item.run();
+        }
+      }
+      function teacherPanel() {
+        stopFilm();
+        screen = null;
+        panel.classList.remove("play");
+        teacher();
+      }
+      function render() {
+        const n = p?.level || 0;
+        $("profile").textContent = p ? avatars[p.avatar] + " " + p.alias : "Jugadores";
+        $("status").innerHTML = p
+          ? `<small>★ ${100 * n} puntos · ${n}/5 insignias</small><strong>${!p.practice && p.pre.length < 4 ? "Primeros retos" : names[n] || (!p.practice && p.post.length < 4 ? "Reto final" : "¡Lo lograste!")}</strong>`
+          : "<small>Tu meta · Gana 5 insignias</small><strong>Salva la feria escolar</strong>";
+        $("go").textContent = p ? "Continuar ›" : "Jugar ›";
+        $("map").innerHTML = names
+          .map((s, i) => btn(i < n ? "🏅" : i + 1, "visit(" + i + ")", i === n ? "active" : ""))
+          .join("");
+        [...$("map").children].forEach((b, i) => (b.title = names[i]));
+        coins.forEach((o, i) => (o.visible = i < n));
+        if (p) $("profile").innerHTML = '<img src="' + faces[p.avatar] + '" alt="">' + esc(p.alias);
+        dress();
+        $("launch").textContent = p ? "Continuar aventura ›" : "Empezar aventura ›";
+      }
+      function stopFilm() {
+        cinema = false;
+        document.body.classList.remove("cinema");
+        if (camera && !immersive) {
+          camera.position.set(0, 1.75, 0);
+          camera.rotation.order = "YXZ";
+          camera.rotation.x = -0.15;
+          home();
+        }
+      }
+      function toFair() {
+        if (immersive) {
+          exploreVR();
+          return;
+        }
+        panel.close();
+        panel.classList.remove("play");
+        screen = null;
+        stopFilm();
+      }
+      panel.oncancel = (e) => {
+        e.preventDefault();
+        toFair();
+      };
+      function begin() {
+        stopFilm();
+        soundtrack();
+        tone([330, 392, 494, 659, 587, 784], 0.14);
+        if (p) next();
+        else modes();
+      }
+      function modes() {
+        card(
+          "LA AVENTURA MATEMÁTICA",
+          "¡La feria abre pronto!",
+          "Tu equipo necesita preparar 24 vasos de limonada. Administra el dinero, consigue ingredientes y gana 5 insignias.",
+          [
+            choice("Práctica · Ir directo al primer puesto", () => choosePet(true), "gold"),
+            choice("Clase · Empezar con 4 retos iniciales", () => choosePet(false)),
+            choice("Cómo jugar", guide),
+          ],
+          "",
+          [choice("Créditos", credits)],
+        );
+      }
+      function guide() {
+        card(
+          "GUÍA DE LA FERIA",
+          "Juega paso a paso",
+          "Elige una operación, encuentra el resultado y cuenta por qué. En los puestos puedes pedir pistas y volver a intentar. En clase hay 4 retos al inicio y 4 al final sin ayuda.",
+          [choice("¡Entendido!", p ? next : modes, "gold")],
+          immersive ? "Apunta y aprieta el gatillo" : "Toca la respuesta que elijas",
+        );
+      }
+      function credits() {
+        card(
+          "MATHQUEST · CRÉDITOS",
+          "Creadores",
+          creators.split(" · ").join("\n"),
+          [choice("Volver", immersive ? lobby : toFair, "primary")],
+          "La aventura matemática",
+        );
+      }
+      function profiles(page = 0) {
+        stopFilm();
+        if (!db.players.length) return modes();
+        let start = page * 3;
+        card(
+          "PARTIDAS EN ESTE DISPOSITIVO",
+          "¿Quién juega?",
+          "Elige tu partida o empieza una nueva.",
+          db.players
+            .slice(start, start + 3)
+            .map((q, i) =>
+              choice(avatars[q.avatar] + " " + q.alias + " · " + q.team, () => {
+                db.current = start + i;
+                p = q;
+                save();
+                next();
+              }),
+            )
+            .concat(choice("Nueva partida", modes, "gold")),
+          "",
+          [
+            ...(page ? [choice("Atrás", () => profiles(page - 1))] : []),
+            ...(db.players.length > start + 3 ? [choice("Más", () => profiles(page + 1))] : []),
+            choice("Créditos", credits),
+          ],
+        );
+      }
+      function choosePet(practice, page = 0) {
+        selectedMode = practice;
+        card(
+          practice ? "PRÁCTICA" : "CLASE",
+          "Elige a tu personaje",
+          "Tu personaje te acompañará por los cinco puestos.",
+          animal.slice(page * 3, page * 3 + 3).map((name, k) => {
+            let i = page * 3 + k;
+            return choice(avatars[i] + "  " + name, () => {
+              avatar = i;
+              selectPet(i);
+            });
+          }),
+          "",
+          [choice("Otros personajes", () => choosePet(practice, 1 - page)), choice("Volver", modes)],
+        );
+      }
+      function joinTeam() {
+        card(
+          "CLASE",
+          "Elige tu equipo",
+          "Usa el color que acordaste con tus compañeros. Te daremos un apodo para guardar tu progreso.",
+          ["Azul", "Verde", "Rojo", "Amarillo"].map((c) => choice("Equipo " + c, () => createPlayer(c))),
+          "",
+          [
+            ...(immersive ? [] : [choice("Escribir mi apodo y equipo", customName)]),
+            choice("Volver", () => choosePet(false)),
+          ],
+        );
+      }
+      function customName() {
+        show(
+          "CLASE",
+          "Tu equipo",
+          '<form class="stack" onsubmit="event.preventDefault();createPlayer(this.team.value,this.alias.value)"><label>Apodo<input name="alias" required maxlength="14"></label><label>Equipo<input required name="team" maxlength="24"></label><button class="primary">Jugar</button></form>',
+        );
+      }
+      function createPlayer(team = "Práctica", alias = "") {
+        soundtrack();
+        alias = alias.trim() || animal[avatar] + " " + (db.players.length + 1);
+        team = team.trim() || "Clase";
+        if (db.players.some((q) => q.alias === alias && q.team === team))
+          return alert("Este apodo ya está en el equipo. Prueba otro.");
+        p = {
+          id: Date.now() + "-" + Math.random(),
+          alias,
+          team,
+          avatar,
+          practice: selectedMode,
+          level: 0,
+          step: 0,
+          log: [],
+          solutions: [],
+          route: 0,
+          pre: [],
+          post: [],
+        };
+        db.current = db.players.push(p) - 1;
+        save();
+        if (!p.practice)
+          card(
+            "CLASE · " + p.team,
+            "¡Hola, " + alias + "!",
+            "Antes de abrir la feria, resuelve cuatro situaciones. Elige una opción por paso. Tus respuestas se guardan automáticamente.",
+            [choice("Empezar", next, "gold")],
+            "4 retos · 3 pasos por reto",
+          );
+        else tour();
+      }
+      const examOptions = [
+        [
+          [["Sumar", "Restar", "Multiplicar"], 1],
+          [["S/ 45", "S/ 83", "S/ 55"], 0],
+          [["El pago es una venta", "La caja conserva el dinero", "Al pagar, sale dinero"], 2],
+        ],
+        [
+          [
+            [
+              "Sumar las dos partes",
+              "Multiplicar ambos números",
+              "Dividir el número de arriba entre el de abajo",
+            ],
+            2,
+          ],
+          [["0,34 L", "0,75 L", "1,33 L"], 1],
+          [
+            [
+              "Una fracción representa una división",
+              "Los dígitos se escriben juntos",
+              "Cada parte es un litro entero",
+            ],
+            0,
+          ],
+        ],
+        [
+          [
+            [
+              "Dividir la fruta entre los vasos y multiplicar por el nuevo total",
+              "Sumar vasos y frutas",
+              "Restar las frutas del nuevo total",
+            ],
+            0,
+          ],
+          [["12 limones", "28 limones", "7 limones"], 2],
+          [
+            [
+              "Cada vaso lleva dos frutas",
+              "La cantidad por vaso debe ser la misma",
+              "La receta no cambia aunque prepares más vasos",
+            ],
+            1,
+          ],
+        ],
+        [
+          [["Sumar el 15 %", "Restar el 15 % del precio", "Dividir el precio entre 15"], 1],
+          [["S/ 9", "S/ 69", "S/ 51"], 2],
+          [
+            [
+              "Un descuento reduce el precio",
+              "Un descuento es un recargo",
+              "Solo pagas el importe descontado",
+            ],
+            0,
+          ],
+        ],
+      ];
+      const other = [
+        ["S/ 101", "S/ 45", "S/ 55"],
+        ["0,6 L", "0,35 L", "1,67 L"],
+        ["13 naranjas", "8 naranjas", "48 naranjas"],
+        ["S/ 68", "S/ 12", "S/ 92"],
+      ];
+      function exam(k) {
+        const i = p[k].length,
+          draft = (p.draft ??= { answers: [], scores: [] }),
+          j = draft.answers.length;
+        let [opts, right] = examOptions[i][j];
+        if (k === "post") {
+          if (j === 1) {
+            opts = other[i];
+            right = [1, 0, 1, 0][i];
+          } else {
+            opts = [opts[2], opts[0], opts[1]];
+            right = (right + 1) % 3;
+          }
+        }
+        card(
+          (k === "pre" ? "INICIO" : "FINAL") + " · RETO " + (i + 1) + "/4 · PASO " + (j + 1) + "/3",
+          ["¿Qué operación eliges?", "¿Cuánto te da?", "¿Por qué lo hiciste así?"][j],
+          exams[k][i],
+          opts.map((s, n) =>
+            choice(s, () => {
+              draft.answers.push(s);
+              draft.scores.push(n === right ? 2 : 0);
+              if (j === 2) {
+                p[k].push(draft);
+                delete p.draft;
+              }
+              save();
+              if (p[k].length === 4 && k === "pre")
+                card(
+                  "¡LISTO!",
+                  "La feria te espera",
+                  "Ahora sí puedes pedir pistas. Si te equivocas, mira el ejemplo y prueba otra vez.",
+                  [choice("Explorar la feria", tour, "gold")],
+                );
+              else next();
+            }),
+          ),
+        );
+      }
+      function next() {
+        if (!p) return modes();
+        if (!p.practice && p.pre.length < 4) return exam("pre");
+        if (p.level < 5) return visit(p.level);
+        if (!p.practice && p.post.length < 4) return exam("post");
+        results();
+      }
+      function visit(i) {
+        if (cinema) stopFilm();
+        if (!p) return modes();
+        if (i < p.level) return recap(i);
+        if ((!p.practice && p.pre.length < 4) || i > p.level)
+          return card(
+            "MAPA",
+            "Este puesto está cerrado",
+            "Primero completa " +
+              (!p.practice && p.pre.length < 4
+                ? "los retos iniciales."
+                : "el puesto de " + names[p.level] + "."),
+            [choice("Ir al reto pendiente", next, "gold")],
+          );
+        focus = i;
+        challenge();
+      }
+      function recap(i, j = 0) {
+        let list = p.solutions.filter((s) => s.i === i);
+        let t = list[j]?.text || "Misión superada";
+        card("INSIGNIA · " + badges[i], names[i], t.slice(0, 190), [
+          ...(j < list.length - 1 ? [choice("Ver siguiente", () => recap(i, j + 1))] : []),
+          choice("Seguir jugando", next, "gold"),
+        ]);
+      }
+      const tasks = [
+        [
+          [
+            "¿Qué operación eliges?",
+            ["Sumar · 50 + 12", "Restar · 50 − 12", "Dividir · 50 ÷ 12"],
+            1,
+            "¿Quién entrega el dinero?",
+            "Cuando compras, los billetes salen de tu caja.",
+            "Restar representa el gasto.",
+          ],
+          ...missions[0],
+        ],
+        [
+          [
+            "¿Cómo juntas 24 porciones iguales?",
+            ["Multiplico 24 por la cantidad de cada vaso", "Sumo 24 litros", "Resto 24 litros"],
+            0,
+            "Piensa en repetir una medida.",
+            "Dos vasos son dos veces la misma cantidad.",
+            "Multiplicar reúne porciones iguales.",
+          ],
+          ...routes,
+          [
+            "¿Por qué coinciden los resultados?",
+            ["Porque ¼ L es 1 L", "Porque ¼ L y 0,25 L son lo mismo", "Porque cada vaso lleva 24 L"],
+            1,
+            "Piensa en un litro repartido entre cuatro.",
+            "Divide 1000 mL en 4 vasos.",
+            "¼ L = 0,25 L = 250 mL.",
+          ],
+        ],
+        [
+          [
+            "¿Cómo sabes cuántas jarras preparar?",
+            ["Sumo 24 + 8", "Resto 24 − 8", "Divido 24 entre 8"],
+            2,
+            "Agrupa los vasos de ocho en ocho.",
+            "Con dos jarras solo llenas 16 vasos.",
+            "24 ÷ 8 = 3 jarras.",
+          ],
+          missions[2][0],
+          [
+            "¿Por qué usas tres veces la cantidad de limones?",
+            ["Para mantener el mismo sabor en cada vaso", "Para servir menos jugo", "Para cambiar la receta"],
+            0,
+            "¿Debería cambiar el sabor?",
+            "Cada jarra necesita la misma cantidad de fruta.",
+            "Tres jarras iguales llevan tres veces la fruta.",
+          ],
+          missions[2][1],
+        ],
+        [
+          [
+            "¿Cómo averiguas lo que vas a pagar?",
+            ["Sumo el descuento", "Resto el descuento al precio", "Pago solo el descuento"],
+            1,
+            "La tienda anuncia una rebaja.",
+            "Una oferta te permite pagar menos.",
+            "Precio final = precio inicial − ahorro.",
+          ],
+          missions[3][0],
+          [
+            "¿Por qué ahorras S/ 10?",
+            ["Porque 25 % es la mitad", "Porque siempre restas 10", "Porque 25 % es la cuarta parte de 40"],
+            2,
+            "100 % se reparte en cuatro partes de 25 %.",
+            "Divide el precio entre cuatro.",
+            "40 ÷ 4 = 10 soles de ahorro.",
+          ],
+          missions[3][1],
+        ],
+        [
+          [
+            "¿Qué haces primero?",
+            ["Quito el 20 % de 100", "Sumo el 20 % de 100", "Dejo el precio igual"],
+            0,
+            "Lee el orden del anuncio.",
+            "Primero se aplica la rebaja.",
+            "Primero quedan S/ 80.",
+          ],
+          missions[4][0],
+          [
+            "¿Por qué no vuelve a S/ 100?",
+            ["El recargo es sobre 100", "Los porcentajes se anulan", "El segundo 20 % se calcula sobre 80"],
+            2,
+            "¿Cuánto cuesta después de la rebaja?",
+            "El 20 % de 80 es menor que el 20 % de 100.",
+            "Quitamos S/ 20 y sumamos S/ 16. El precio termina en S/ 96.",
+          ],
+        ],
+      ];
+      const stories = [
+        "Hay S/ 50 en la caja. Pagas S/ 12 por ingredientes. ¿Cuánto queda?",
+        "Necesitas 24 vasos de limonada de 250 mL cada uno.",
+        "Una jarra llena 8 vasos y lleva 6 limones. Vas a servir 24 vasos.",
+        "Un paquete cuesta S/ 40. Hoy tiene 25 % de descuento.",
+        "Un producto cuesta S/ 100. Primero baja 20 % y luego sube 20 %.",
+      ];
+      const stepNames = ["Elige la operación", "Haz la cuenta", "Explica tu decisión", "Reto extra"];
+      function challenge(feedback = "", wrong = false) {
+        let i = p.level,
+          j = p.step;
+        if (i === 1 && j === 1 && !p.v2route)
+          return card(
+            "BEBIDAS · DOS CAMINOS",
+            "¿Por dónde empezamos?",
+            "Resuelve el reto de dos maneras y compara los resultados.",
+            [
+              choice("Fracciones · ¼ L por vaso", () => route(0)),
+              choice("Decimales · 0,25 L por vaso", () => route(1)),
+            ],
+          );
+        if (j >= tasks[i].length) return i === 4 ? planning() : award();
+        const q = tasks[i][i === 1 && p.route === 1 && (j === 1 || j === 2) ? 3 - j : j];
+        let title =
+          i === 1 && j > 0
+            ? ["", "Primera ruta", "Prueba la otra ruta", "Compara las rutas"][j]
+            : stepNames[j];
+        let tag =
+          "PUESTO " + (i + 1) + " · " + names[i].toUpperCase() + " · " + (j + 1) + "/" + tasks[i].length;
+        let context = j === 0 ? stories[i] + "\n" : "";
+        card(
+          tag,
+          title,
+          context + q[0],
+          q[1].map((a, n) =>
+            choice(a, () => {
+              const ok = n === q[2];
+              log((ok ? "Acierto" : "Intento incorrecto") + " · " + q[0] + " → " + a);
+              if (!ok) {
+                tone([260, 195]);
+                return challenge(
+                  "Prueba otra vez. " +
+                    (i === 0 && j <= 1 ? "Caja: S/ 50 → pagas S/ 12. El saldo debe bajar." : q[4]),
+                  true,
+                );
+              }
+              p.solutions.push({ i, text: q[5] });
+              p.step++;
+              save();
+              tone([523, 659, 784]);
+              card(
+                tag,
+                "¡Muy bien!",
+                q[5],
+                [
+                  choice(
+                    p.step === tasks[i].length
+                      ? i === 4
+                        ? "Armar el presupuesto"
+                        : "Ganar mi insignia"
+                      : "Siguiente paso",
+                    () => challenge(),
+                    "gold",
+                  ),
+                ],
+                i === 0 && j === 1
+                  ? "S/ 50 − S/ 12 = S/ 38"
+                  : i === 1 && j > 0
+                    ? "24 vasos = 6 litros"
+                    : "★ Paso superado",
+              );
+            }),
+          ),
+          feedback,
+          [
+            choice("Una pista", () => {
+              log("Pista · " + q[3]);
+              challenge(q[3]);
+            }),
+            choice("Ver el ejemplo", () => {
+              log("Pista · Ejemplo");
+              challenge(
+                [
+                  "Si tienes 10 y gastas 3, te quedan 7.",
+                  "4 vasos de 250 mL llenan 1 litro.",
+                  "2 jarras → 16 vasos → 12 limones.",
+                  "25 % de S/ 20 son S/ 5. Pagas S/ 15.",
+                  "Si 50 baja a 40, el aumento se calcula sobre 40.",
+                ][i],
+              );
+            }),
+          ],
+          wrong,
+        );
+      }
+      function route(n) {
+        p.route = n;
+        p.v2route = true;
+        log("Ruta " + (n ? "decimal" : "fraccionaria"));
+        challenge();
+      }
+      function planning() {
+        let b = (p.budget ??= {});
+        const pick = (title, desc, key, vals, format) =>
+          card(
+            "GRAN FINAL · PRESUPUESTO",
+            title,
+            desc,
+            vals.map((v) =>
+              choice(format(v), () => {
+                b[key] = v;
+                save();
+                planning();
+              }),
+            ),
+          );
+        if (b.cost == null)
+          return pick(
+            "Elige tus insumos",
+            "Tienes S/ 50. Elige cuánto gastar para atender a 24 visitantes. La tienda te dará una rebaja.",
+            "cost",
+            [32, 40, 48],
+            (n) => "S/ " + n,
+          );
+        if (b.discount == null)
+          return pick(
+            "Elige tu cupón",
+            "El precio de los ingredientes es S/ " + b.cost + ". ¿Qué descuento vas a usar?",
+            "discount",
+            [10, 20, 25],
+            (n) => n + " % de descuento",
+          );
+        if (b.price == null)
+          return pick(
+            "Pon precio al vaso",
+            "Cada visitante comprará una limonada. ¿A cuánto la venderás?",
+            "price",
+            [1, 2, 3],
+            (n) => "S/ " + n + " por vaso",
+          );
+        const totals = (n) => {
+          let cost = (b.cost * (1 - b.discount / 100) * n) / 24,
+            sales = b.price * n;
+          return (
+            n +
+            " vasos · " +
+            n / 4 +
+            " L · " +
+            n * 0.75 +
+            " limones\nGastas S/ " +
+            cost.toFixed(2) +
+            " · Vendes S/ " +
+            sales +
+            "\nSaldo: S/ " +
+            (50 + sales - cost).toFixed(2) +
+            (cost > 50 ? " · Falta capital" : "")
+          );
+        };
+        if (!b.confirmed)
+          return card(
+            "SIMULADOR · CAJA INICIAL S/ 50",
+            "¿Y si llegan 12 más?",
+            totals(24) + "\n\n" + totals(36),
+            [
+              choice(
+                "Defender este plan",
+                () => {
+                  b.confirmed = true;
+                  log(
+                    "Presupuesto · " +
+                      b.cost +
+                      " soles, " +
+                      b.discount +
+                      " %, S/ " +
+                      b.price +
+                      " por vaso. " +
+                      totals(24) +
+                      " / " +
+                      totals(36),
+                  );
+                  planning();
+                },
+                "gold",
+              ),
+              choice("Cambiar mis decisiones", () => {
+                delete p.budget;
+                planning();
+              }),
+            ],
+          );
+        if (!b.strategy)
+          return card(
+            "GRAN FINAL · 36 VISITANTES",
+            "¿Qué cambiarías?",
+            "Elige una estrategia. Explica a tu equipo cómo pagarías los insumos y cómo conservarías el sabor.",
+            ["Preparar 9 L con 27 limones", "Preparar solo 6 L", "Usar 18 limones para 9 L"].map((s, n) =>
+              choice(s, () => {
+                if (n) {
+                  log("Intento incorrecto · " + s);
+                  return card(
+                    "VUELVE A LA RECETA",
+                    "Revisa la cantidad",
+                    "36 visitantes son una vez y media el grupo de 24. Aumenta el agua y los limones en la misma proporción.",
+                    [choice("Probar otra vez", planning)],
+                  );
+                }
+                b.strategy = s;
+                log(s);
+                planning();
+              }),
+            ),
+          );
+        card(
+          "DEFENSA EN EQUIPO",
+          "¡Es tu turno de hablar!",
+          "Cada integrante explica una decisión a otro equipo. Muestren el truco del 20 % y respondan una pregunta rival. Si juegas solo, explícalo en voz alta.",
+          [
+            choice(
+              "Ya lo expliqué",
+              () => {
+                log("Defensa oral declarada · Revisar con el docente");
+                award();
+              },
+              "gold",
+            ),
+            choice("Ver las cuentas", () => {
+              b.confirmed = false;
+              planning();
+            }),
+            ...(!immersive ? [choice("Anotar pregunta y respuesta", writeDefense)] : []),
+          ],
+        );
+      }
+      function writeDefense() {
+        show(
+          "GRAN FINAL",
+          "Pregunta del otro equipo",
+          '<form class="stack" onsubmit="event.preventDefault();log(\'Defensa · \'+this.note.value);planning()"><textarea required name="note" maxlength="500" aria-label="Pregunta y respuesta"></textarea><button>Guardar y volver</button></form>',
+        );
+      }
+      function award() {
+        let i = p.level;
+        p.level++;
+        p.step = 0;
+        save();
+        party = performance.now() + 2700;
+        tone([392, 523, 659, 784, 1047], 0.16);
+        card(
+          "+100 PUNTOS · " + p.level + "/5",
+          "¡Insignia de " + badges[i] + "!",
+          "Cuéntale a tu equipo cómo resolviste el reto de " + names[i] + ".",
+          [
+            choice(
+              i === 4 ? (p.practice ? "Celebrar" : "Ir a los 4 retos finales") : "Ir a " + names[i + 1],
+              next,
+              "gold",
+            ),
+            choice("Explorar la feria", toFair),
+          ],
+          "★ " + p.level * 100 + " puntos",
+        );
+      }
+      function results() {
+        let summary = p.practice
+          ? "Completaste los cinco puestos en práctica."
+          : "Inicio: " + score(p, "pre") + "/24 · Final: " + score(p, "post") + "/24";
+        card(
+          "★ 500 PUNTOS · 5 INSIGNIAS",
+          "¡La feria fue un éxito!",
+          summary + "\n\nCreadores\n" + creators.split(" · ").join("\n"),
+          [
+            choice("Ver mis insignias", () => album(0), "gold"),
+            choice("Nueva aventura", modes),
+            ...(!immersive ? [choice("Guardar mi partida", () => download([p]))] : []),
+          ],
+        );
+      }
+      function album(i) {
+        card("COLECCIÓN · " + (i + 1) + "/5", badges[i], names[i], [
+          choice("Revisar soluciones", () => recap(i)),
+          choice("Otra insignia", () => album((i + 1) % 5)),
+          choice("Volver", results),
+        ]);
+      }
+      let board,
+        vrRegions = [],
+        xrFrame = () => {},
+        xrReady = false;
+      async function enterQuest() {
+        if (
+          !xrReady ||
+          !navigator.xr ||
+          !(await navigator.xr.isSessionSupported("immersive-vr").catch(() => false))
+        ) {
+          stopFilm();
+          return card(
+            "META QUEST",
+            "Juega con tu visor",
+            "Abre este enlace en el navegador de Meta Quest y pulsa Meta Quest VR. Usa el gatillo del mando para elegir.",
+            [choice("Jugar en pantalla", begin, "gold")],
+          );
+        }
+        stopFilm();
+        try {
+          await scene.enterVR();
+        } catch {
+          card(
+            "META QUEST",
+            "No se pudo iniciar VR",
+            "Comprueba el permiso de realidad virtual del navegador e inténtalo otra vez.",
+            [choice("Reintentar", enterQuest), choice("Jugar en pantalla", begin)],
+          );
+        }
+      }
+      function lobby() {
+        card(
+          "MATHQUEST · REALIDAD VIRTUAL",
+          "La aventura matemática",
+          "Apunta con el mando y pulsa el gatillo. Elige una respuesta o explora los puestos.",
+          [
+            choice(p ? "Continuar" : "Empezar aventura", next, "gold"),
+            choice("Jugadores", () => profiles()),
+            choice("Explorar la feria", exploreVR),
+            choice("Creadores", credits),
+          ],
+        );
+      }
+      function exploreVR() {
+        $("rig").object3D.position.set(0, 0, 0);
+        screen = null;
+        board.visible = false;
+        vrRegions = [];
+      }
+      function setupXR() {
+        scene.setAttribute("fair-tick", "");
+        const T = AFRAME.THREE,
+          rig = $("rig").object3D,
+          xr = scene.renderer.xr;
+        const sheet = document.createElement("canvas");
+        sheet.width = 1400;
+        sheet.height = 1220;
+        const g = sheet.getContext("2d"),
+          tex = new T.CanvasTexture(sheet);
+        tex.colorSpace = T.SRGBColorSpace;
+        tex.minFilter = T.LinearFilter;
+        tex.generateMipmaps = false;
+        board = new T.Mesh(
+          new T.PlaneGeometry(1.96, 1.708),
+          new T.MeshBasicMaterial({ map: tex, transparent: true, side: T.DoubleSide }),
+        );
+        board.visible = false;
+        rig.add(board);
+        function box(x, y, w, h, color) {
+          g.fillStyle = color;
+          g.beginPath();
+          g.roundRect(x, y, w, h, 26);
+          g.fill();
+        }
+        function label(s, x, y, size, color, width) {
+          g.fillStyle = color;
+          g.font = "bold " + size + "px sans-serif";
+          g.fillText(s, x, y, width);
+        }
+        function action(x, y, w, h, s, run, color = "#dcecff") {
+          box(x, y, w, h, color);
+          label(s, x + 25, y + h / 2 + 14, 40, "#122951", w - 50);
+          vrRegions.push({ x, y, w, h, run });
+        }
+        drawBoard = () => {
+          if (!screen) return;
+          board.visible = true;
+          vrRegions = [];
+          g.clearRect(0, 0, 1400, 1220);
+          box(0, 0, 1400, 1220, "#fcfdff");
+          box(0, 0, 1400, 115, "#122951");
+          g.drawImage(drawings[p?.avatar ?? 0], 14, 4, 104, 104);
+          label(screen.tag, 130, 72, 35, "#ffffff", 740);
+          action(900, 12, 220, 90, "Menú", lobby);
+          action(1135, 12, 245, 90, "Salir VR", () => scene.exitVR());
+          label(screen.title, 46, 200, 60, "#122951", 1290);
+          let lines = [];
+          for (let para of screen.text.split("\n")) {
+            let line = "";
+            g.font = "bold 40px sans-serif";
+            for (let w of para.split(" ")) {
+              if (g.measureText(line + " " + w).width > 1280) {
+                lines.push(line);
+                line = "";
+              }
+              line += (line ? " " : "") + w;
+            }
+            lines.push(line);
+          }
+          if (screen.visual) lines.push(screen.visual);
+          let bottom = screen.tools.length ? 1065 : 1190,
+            y = bottom - screen.choices.length * 121;
+          let step = Math.min(55, (y - 232) / lines.length);
+          lines.forEach((l, k) =>
+            label(
+              l,
+              46,
+              223 + (k + 0.8) * step,
+              Math.min(41, step * 0.9),
+              screen.visual && k === lines.length - 1 ? "#087568" : "#223958",
+              1300,
+            ),
+          );
+          screen.choices.forEach((o, k) => {
+            action(
+              42,
+              y + 121 * k,
+              1316,
+              106,
+              o.label,
+              () => activate(k),
+              o.style === "gold" ? "#ffda54" : "#deedff",
+            );
+            if (screen.title === "Elige a tu personaje")
+              g.drawImage(
+                drawings[animal.findIndex((n) => o.label.includes(n))],
+                1200,
+                y + 121 * k,
+                100,
+                100,
+              );
+          });
+          screen.tools.forEach((o, k) => {
+            let w = 1315 / screen.tools.length;
+            action(
+              42 + k * w,
+              1080,
+              w - 12,
+              105,
+              o.label,
+              () => activate(k + screen.choices.length),
+              "#c8f2e7",
+            );
+          });
+          tex.needsUpdate = true;
+        };
+        function center() {
+          const eye = xr.getCamera(),
+            pos = new T.Vector3(),
+            dir = new T.Vector3();
+          eye.getWorldPosition(pos);
+          rig.worldToLocal(pos);
+          eye.getWorldDirection(dir);
+          dir.y = 0;
+          dir.normalize();
+          board.position.copy(pos).addScaledVector(dir, 1.82);
+          board.position.y -= 0.12;
+          board.rotation.y = Math.atan2(-dir.x, -dir.z);
+        }
+        let recenter = 0;
+        const controls = [0, 1].map((i) => {
+          let c = xr.getController(i);
+          rig.add(c);
+          const laser = new T.Line(
+            new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 0, -1)]),
+            new T.LineBasicMaterial({ color: 0x26e7ff }),
+          );
+          c.add(laser);
+          let dot = new T.Mesh(
+            new T.SphereGeometry(0.012, 10, 8),
+            new T.MeshBasicMaterial({ color: 0xfb3254, depthTest: false }),
+          );
+          dot.renderOrder = 99;
+          c.add(dot);
+          const ray = new T.Raycaster();
+          function aim() {
+            ray.ray.origin.setFromMatrixPosition(c.matrixWorld);
+            ray.ray.direction.set(0, 0, -1).transformDirection(c.matrixWorld);
+            let hit = ray.intersectObjects(board.visible ? [board] : targets, false)[0];
+            laser.scale.z = hit?.distance || 6;
+            dot.position.z = -laser.scale.z + 0.008;
+            dot.visible = !!hit;
+            if (!hit) return null;
+            if (!board.visible)
+              return () => {
+                const i = hit.object.userData.level;
+                const a = (i - 2) * 0.405;
+                rig.position.set(Math.sin(a) * 4.8, 0, -Math.cos(a) * 4.8);
+                visit(i);
+                recenter = 3;
+              };
+            let x = hit.uv.x * 1400,
+              y = (1 - hit.uv.y) * 1220;
+            return vrRegions.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)?.run;
+          }
+          c.addEventListener("selectstart", () => {
+            if (!immersive || performance.now() - lastAction < 280) return;
+            lastAction = performance.now();
+            let fn = aim();
+            if (fn) fn();
+            else if (!board.visible) {
+              center();
+              lobby();
+            }
+          });
+          c.addEventListener("squeezestart", () => {
+            if (immersive) {
+              center();
+              lobby();
+            }
+          });
+          return { c, aim, laser, dot };
+        });
+        xrFrame = () => {
+          if (recenter > 0) {
+            center();
+            recenter--;
+          }
+          controls.forEach((o) => {
+            if (o.c.visible) o.aim();
+          });
+        };
+        scene.addEventListener("enter-vr", () => {
+          immersive = true;
+          panel.close();
+          resetWalk();
+          rig.position.set(0, 0, 0);
+          $("world").object3D.position.z = -6;
+          camera.position.set(0, 0, 0);
+          camera.rotation.set(0, 0, 0);
+          recenter = 5;
+          board.position.set(0, 1.45, -1.82);
+          lobby();
+        });
+        scene.addEventListener("exit-vr", () => {
+          immersive = false;
+          $("world").object3D.position.z = 0;
+          board.visible = false;
+          screen = null;
+          stopFilm();
+          render();
+        });
+        xrReady = true;
+      }
+
+      render();
+    </script>
+  </body>
+</html>
